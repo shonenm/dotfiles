@@ -301,13 +301,15 @@ fi
 # 切替: claude-fallback.sh on/off
 # 対話セッション起動時にのみ --name を自動注入する判定
 # --name/--resume/--continue 指定時、または subcommand 実行時はスキップ
-_claude_should_auto_name() {
-  # 先頭が既知 subcommand ならスキップ
+_claude_is_subcommand() {
   case "${1:-}" in
-    agents|auth|auto-mode|doctor|install|mcp|plugin|plugins|setup-token|update|upgrade)
-      return 1
-      ;;
+    agents|auth|auto-mode|doctor|install|mcp|plugin|plugins|setup-token|update|upgrade) return 0 ;;
   esac
+  return 1
+}
+
+_claude_should_auto_name() {
+  _claude_is_subcommand "$@" && return 1
   local arg
   for arg in "$@"; do
     case "$arg" in
@@ -317,7 +319,60 @@ _claude_should_auto_name() {
   return 0
 }
 
+# 対話起動のときだけアカウントを選ばせる。print・help・version・subcommand はスキップ
+_claude_wants_account_pick() {
+  _claude_is_subcommand "$@" && return 1
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -p|--print|-h|--help|-v|--version) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+# claude-as のアカウントを ai-usage claude の使用量付きで fzf から選び、名前を出力する。
+# 使用量が current・weekly とも 100% 未満のアカウントが 1 つだけならそれを選ぶ。
+# 追加アカウントが無ければ何も出力しない。fzf を Esc で抜けたら非 0
+_claude_pick_account() {
+  local base="${XDG_STATE_HOME:-$HOME/.local/state}/claude-accounts"
+  local -a names=(default "$base"/*(N/:t)) lines rows
+  (( $#names > 1 )) || return 0
+  # ai-usage は既定・各アカウントの順に 2 行 (current, weekly) ずつ、取得失敗は "--" の 1 行を出す
+  (( $+commands[ai-usage] )) && lines=("${(@f)$(ai-usage claude 2>/dev/null)}")
+  local name a b sep=$'\x1f' i=1 width=0 n_ok=0 ok_name sel
+  for name in $names; do (( $#name > width )) && width=$#name; done
+  for name in $names; do
+    a=$lines[i] b=$lines[i+1]
+    if [[ -z $a || $a == *${sep}-- ]]; then
+      rows+=("${(r:width:)name}  --")
+      (( i++ ))
+      continue
+    fi
+    (( i += 2 ))
+    rows+=("${(r:width:)name}  ${${${a#*$sep}#$name }//$sep/}  ${${${b#*$sep}#$name }//$sep/}")
+    [[ $a$b == *${sep}100%${sep}* ]] && continue
+    (( n_ok++ ))
+    ok_name=$name
+  done
+  if (( n_ok == 1 )); then
+    print -u2 "claude: 使用量に余裕のある $ok_name で起動する"
+    print -r -- $ok_name
+    return
+  fi
+  sel="$(print -rl -- $rows | fzf --height=~10 --reverse --no-info --prompt='account> ')" || return
+  print -r -- ${sel%% *}
+}
+
 claude() {
+  if [[ -z $CLAUDE_CONFIG_DIR && -t 0 && -t 1 ]] && (( $+commands[fzf] )) && _claude_wants_account_pick "$@"; then
+    local account
+    account="$(_claude_pick_account)" || return
+    if [[ -n $account && $account != default ]]; then
+      claude-as "$account" "$@"
+      return
+    fi
+  fi
   # Disable bracketed paste while claude runs so Cmd+V in its auth prompts
   # (`claude auth login`, `claude setup-token`) delivers plain keystrokes
   # — the raw-mode reader there rejects \e[200~...\e[201~ markers.
