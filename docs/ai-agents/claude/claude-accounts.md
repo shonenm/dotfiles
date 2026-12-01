@@ -14,6 +14,14 @@ claude-as work -c # 引数はそのまま claude に渡る
 
 2 回目以降は `claude-as <name>` だけで、そのアカウントで起動する。
 
+## 起動時のアカウント選択
+
+`claude-accounts/` にアカウントがあると、対話起動の `claude` は先に fzf でアカウントを選ばせる。各行には `ai-usage claude` と同じ形式で current / weekly の使用量を出す。Esc で起動を取り消す。
+
+- current・weekly とも 100% 未満のアカウントが 1 つだけなら、選択を出さずにそのアカウントで起動する
+- `-p` / `--print`・`--help`・`--version`・subcommand、標準入出力が端末でないとき、`CLAUDE_CONFIG_DIR` が設定済みのとき（`claude-as` 経由を含む）は選択しない
+- 選択を飛ばすには `command claude` を使う
+
 ## 仕組み
 
 `.zshrc.common` の `claude-as()` が `CLAUDE_CONFIG_DIR` を `${XDG_STATE_HOME:-~/.local/state}/claude-accounts/<name>` にして `claude()` ラッパーを呼ぶ。
@@ -38,6 +46,6 @@ statusline のモデル名の後ろに `@<name>` を付け、どのアカウン�
 
 - `.claude.json` は初回コピー後は独立する。既定アカウントで追加した MCP サーバーは自動では反映されない
 - 起動時にアカウントが決まり、セッション途中では切り替わらない
-- リミット到達時の自動切替は行わない
+- セッション中のリミット到達時の自動切替は行わない
 - 未ログインのアカウントは使用量が `--` になる。不要なら `claude-accounts/<name>` を削除する
 - `ai-usage` は token を refresh しないため、しばらく起動していないアカウントは access token の期限切れで `--` になる。`claude-as <name>` で一度起動すると戻る
