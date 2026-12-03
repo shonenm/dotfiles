@@ -154,6 +154,12 @@ TOOL_termaid_method="curl_pipe"
 TOOL_termaid_curl_cmd='uv tool install termaid'
 TOOL_termaid_depends_on="uv"
 
+# visidata: TUI table viewer/editor (openpyxl for xlsx; Homebrew formula bundles it on macOS)
+TOOL_visidata_check_cmd="vd"
+TOOL_visidata_method="curl_pipe"
+TOOL_visidata_curl_cmd='uv tool install visidata --with openpyxl'
+TOOL_visidata_depends_on="uv"
+
 # Cursor CLI (headless AI coding agent, Composer 2.5)
 TOOL_cursor_check_cmd="cursor-agent"
 TOOL_cursor_method="curl_pipe"
@@ -182,7 +188,7 @@ LINUX_TOOL_ORDER=(
   # Cargo tools (depend on rust)
   tokei procs quay gitabsorb cargoupdate tmuxexpose
   # Python tools (depend on uv)
-  pgcli termaid
+  pgcli termaid visidata
 )
 # GitHub-release tools (fzf, fastfetch, delta, lazygit, ghq, smug, dops, yazi,
 # rainfrog, typst, just, watchexec, hyperfine, gitleaks, xh, ouch, glow, gum, viddy,

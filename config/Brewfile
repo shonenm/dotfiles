@@ -54,6 +54,7 @@ brew "pueue"     # background task queue (pi-coding-agent parallel delegation)
 # --- Database ---
 brew "pgcli"         # PostgreSQL用インタラクティブクライアント（オートコンプリート・シンタックスハイライト）
 brew "rainfrog"      # TUIデータベースクライアント（Rust製、Vimキーバインド対応）
+brew "visidata"      # TUI表データビューア/エディタ（csv/xlsx、formula相当の式列）
 brew "postgresql@17" # psqlクライアント + pg_dump/pg_restore（Docker内のDBに接続するため）
 
 # --- Security ---
