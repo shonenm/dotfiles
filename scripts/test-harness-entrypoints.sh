@@ -20,6 +20,7 @@ assert "git -C \"$root\" pull --ff-only" in update_case
 assert "update-mise-lock" in update_case
 assert "commit_mise_lock" in update_case
 assert "commit --only" in dots
+assert '-- "$lockfile" "$sidecars"' in dots, "sidecars must be committed with the lockfile"
 assert "git push" not in dots
 lock_script = (root / "scripts/update-mise-lock").read_text()
 assert 'XDG_CACHE_HOME="$tmp/cache"' in lock_script
@@ -55,6 +56,13 @@ for line in (root / "config/packages.npm.txt").read_text().splitlines():
 install = (root / "install.sh").read_text()
 assert "materialize_mise_lock" in install
 assert r"mise\.lock" in (root / "common/mise/.stow-local-ignore").read_text()
+# Every sidecar the lockfile names is tracked, and install.sh copies them with it.
+sidecars = [entry["aube"]["path"] for entries in lock["tools"].values() for entry in entries if "aube" in entry]
+assert sidecars, "npm tools no longer record sidecars; drop the locks/ handling"
+for sidecar in sidecars:
+    assert (root / "common/mise/.config/mise" / sidecar).is_dir(), sidecar
+assert 'locks/." "$(dirname "$dest")/locks/"' in install
+assert "locks" in (root / "common/mise/.stow-local-ignore").read_text().split()
 
 # Keep TMPDIR below a caller project, like ~/.cache/tmp below a home mise.toml.
 with tempfile.TemporaryDirectory() as directory:
@@ -74,7 +82,7 @@ with tempfile.TemporaryDirectory() as directory:
     fake_mise = bin_dir / "mise"
     source_lock = root / "common/mise/.config/mise/mise.lock"
     fake_mise.write_text(f'''#!{sys.executable}
-import os, pathlib, re, sys
+import os, pathlib, re, shutil, sys
 config_home = pathlib.Path(os.environ["XDG_CONFIG_HOME"])
 assert pathlib.Path.cwd() == config_home, "caller project config leaks into global lock"
 assert config_home == config_home.resolve(), "temp config path is not canonical"
@@ -86,6 +94,8 @@ text = pathlib.Path({str(source_lock)!r}).read_text()
 if os.environ.get("TEST_OMIT_TUIOS"):
     text = re.sub(r'\\n\\[\\[tools\\."github:Gaurav-Gosain/tuios"\\]\\].*?(?=\\n\\[\\[tools\\.|\\Z)', '\\n', text, flags=re.S)
 (config_home / "mise/mise.lock").write_text(text)
+if not os.environ.get("TEST_OMIT_SIDECARS"):
+    shutil.copytree(pathlib.Path({str(source_lock)!r}).parent / "locks", config_home / "mise/locks")
 ''')
     fake_mise.chmod(0o755)
     # A Python mise shim must not discover the untrusted temporary project.
@@ -116,6 +126,11 @@ exec "{sys.executable}" "$@"
     assert result.returncode != 0
     assert "mise lockfile is missing github:Gaurav-Gosain/tuios" in result.stderr, result.stderr
     assert destination.read_bytes() == verified, "invalid generation replaced the existing lockfile"
+    assert (destination.parent / sidecars[0]).is_dir(), "sidecars were not copied with the lockfile"
+    result = subprocess.run(command, cwd=caller, env=dict(env, TEST_OMIT_SIDECARS="1"), capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "sidecar" in result.stderr, result.stderr
+    assert (destination.parent / sidecars[0]).is_dir(), "invalid generation removed the existing sidecars"
 PY
 
 echo "harness entrypoint tests: OK"

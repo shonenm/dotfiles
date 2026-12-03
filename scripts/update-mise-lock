@@ -74,6 +74,11 @@ for path, required in configs:
             continue
         missing = required - platforms
         assert not missing, f"mise lockfile is missing {name} platforms: {', '.join(sorted(missing))}"
+# npm tools pin their dependency tree in a sidecar directory next to the lockfile.
+for name, entries in lock["tools"].items():
+    for entry in entries:
+        sidecar = entry.get("aube", {}).get("path")
+        assert not sidecar or (pathlib.Path(sys.argv[2]).parent / sidecar).is_dir(), f"mise lockfile is missing the {name} sidecar: {sidecar}"
 PY
 # mise records `provenance_verified` only for the host running `mise lock`, so
 # it flips between macOS and Linux on every run and causes ping-pong commits.
@@ -84,4 +89,9 @@ sed '/^provenance_verified = /d' "$tmp/mise/mise.lock" > "$tmp/mise/mise.lock.st
 mv "$tmp/mise/mise.lock.stable" "$tmp/mise/mise.lock"
 
 cp "$tmp/mise/mise.lock" "$root/common/mise/.config/mise/mise.lock"
+# The sidecars belong to this lockfile, so replace them as a set.
+rm -rf "$root/common/mise/.config/mise/locks"
+if [[ -d "$tmp/mise/locks" ]]; then
+  cp -R "$tmp/mise/locks" "$root/common/mise/.config/mise/locks"
+fi
 echo "Updated common/mise/.config/mise/mise.lock"

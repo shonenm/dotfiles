@@ -5,10 +5,13 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 command=${1:-help}
 [[ $# -eq 0 ]] || shift
 lockfile=common/mise/.config/mise/mise.lock
+# npm tools' dependency sidecars, which the lockfile refers to by path and digest.
+sidecars=common/mise/.config/mise/locks
 
 commit_mise_lock() {
-  git -C "$root" diff --quiet HEAD -- "$lockfile" && return 0
-  git -C "$root" commit --only -m "chore(deps): update mise lockfile" -- "$lockfile"
+  git -C "$root" add -A -- "$sidecars" 2>/dev/null || true
+  [[ -z "$(git -C "$root" status --porcelain -- "$lockfile" "$sidecars")" ]] && return 0
+  git -C "$root" commit --only -m "chore(deps): update mise lockfile" -- "$lockfile" "$sidecars"
 }
 
 case "$command" in

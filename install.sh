@@ -1274,6 +1274,8 @@ main() {
 }
 
 # mise.lock is not stowed. mise writes host-only provenance_verified into it.
+# locks/ holds the npm tools' dependency sidecars the lockfile refers to, so it
+# is copied with it.
 materialize_mise_lock() {
   local src="$DOTFILES_DIR/common/mise/.config/mise/mise.lock"
   local dest="$HOME/.config/mise/mise.lock"
@@ -1283,6 +1285,10 @@ materialize_mise_lock() {
     rm -f "$dest"
   fi
   cp "$src" "$dest"
+  if [[ -d "$(dirname "$src")/locks" ]]; then
+    mkdir -p "$(dirname "$dest")/locks"
+    cp -R "$(dirname "$src")/locks/." "$(dirname "$dest")/locks/"
+  fi
 }
 
 # --- 3.9. Install pi packages from stowed settings.json ---

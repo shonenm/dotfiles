@@ -25,6 +25,10 @@ mise toolは`common/mise/.config/mise/mise.lock`の固定version・URL・checksu
 
 lockfileはhost非依存に保つ。`mise lock` / `mise install`は実行hostの現在platformにだけ`provenance_verified`を書き込むため、stowするとdotfiles repoがdirtyになり`dots update`が失敗する。git上の`mise.lock`はstowせず、`install.sh`が`~/.config/mise/mise.lock`へコピーする。`scripts/update-mise-lock`は`provenance_verified`行を除去し、`locked_verify_provenance = true`で各hostのinstall時にprovenanceを再検証する。host共通の`provenance = ...`行はダウングレード検知に残す。
 
+npm backendのtool（`npm:cspell`など）は、依存関係の固定を`mise.lock`の隣の`locks/<tool>/<version>/`（`aube-lock.yaml`と`package.json`）に持ち、`mise.lock`はそのpathとdigestを記録する。この補助ファイルが無いhostでは`dependency sidecar ... No such file or directory`でinstallに失敗するため、`common/mise/.config/mise/locks/`として`mise.lock`と一緒にgitで管理する。`scripts/update-mise-lock`が両方を組で入れ替え、`install.sh`が両方を`~/.config/mise/`へコピーする（`locks/`もstowしない）。
+
+`mise.lock`はformat revision 5で、mise 2026.11.15より前の版は読めない。各hostとworkflowのmiseはそれ以降にする。
+
 ## Zsh alias
 
 `common/zsh/.zshrc.common` は、コマンドが存在する場合だけaliasを定義する。同名置換はインストール有無で切り替える必要があるためaliasに残し、コマンドの短縮形はzsh-abbrへ寄せている。
