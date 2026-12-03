@@ -2,3 +2,4 @@
 # Keep the git copy canonical; install.sh copies it to ~/.config/mise/mise.lock.
 
 mise\.lock
+locks

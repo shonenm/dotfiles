@@ -16,7 +16,7 @@ deno = "latest"
 "aqua:woodpecker-ci/woodpecker/woodpecker-cli" = "latest"
 go = "latest"
 cloudflared = "latest"
-"github:babashka/babashka" = { version = "latest", exe = "bb" }
+"github:babashka/babashka" = "latest"
 "github:shonenm/live-pr" = { version = "2.0.0-alpha.2", minimum_release_age = "0s" }
 
 [tasks.apply]
