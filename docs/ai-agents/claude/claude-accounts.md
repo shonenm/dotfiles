@@ -16,9 +16,10 @@ claude-as work -c # 引数はそのまま claude に渡る
 
 ## 起動時のアカウント選択
 
-`claude-accounts/` にアカウントがあると、対話起動の `claude` は先に fzf でアカウントを選ばせる。各行には `ai-usage claude` と同じ形式で current / weekly の使用量を出す。Esc で起動を取り消す。
+`claude-accounts/` にアカウントがあると、対話起動の `claude` は先に fzf でアカウントを選ばせる。各行には `ai-usage claude` と同じ形式で current / weekly の使用量を出す。色は tmux の Agent sidebar の USAGE と同じで、gauge と % が橙、label と残り時間が dim。Esc で起動を取り消す。
 
-- current・weekly とも 100% 未満のアカウントが 1 つだけなら、選択を出さずにそのアカウントで起動する
+- current か weekly が 100% のアカウントは選択肢に出さない
+- 残りが 1 つだけなら、選択を出さずにそのアカウントで起動する。全アカウントが 100% なら既定アカウントで起動する
 - `-p` / `--print`・`--help`・`--version`・subcommand、標準入出力が端末でないとき、`CLAUDE_CONFIG_DIR` が設定済みのとき（`claude-as` 経由を含む）は選択しない
 - 選択を飛ばすには `command claude` を使う
 
