@@ -7,18 +7,18 @@ A system that visualizes Claude Code events (completion, approval pending, input
 ## Overview
 
 - **Slack Notifications**: Notify Claude Code state changes via Slack Webhook
-- **SketchyBar Badges**: Display badges on OmniWM workspaces
+- **SketchyBar Badges**: Display badges on AeroSpace workspaces
 - **tmux Badges**: Display per-window badges on tmux status bar
 - **4 Environment Support**: Works on Local / Local Container / Cloud / Cloud Container
 - **Editor Independent**: Works with VS Code / Terminal / Ghostty+tmux
 
 ## Workspace-Based Architecture
 
-This system uses **workspace-based** notification management. Rather than trying to auto-detect which OmniWM window you're running in, you manually register your git repository to a workspace using the `/d-beacon` command.
+This system uses **workspace-based** notification management. Rather than trying to auto-detect which aerospace window you're running in, you manually register your git repository to a workspace using the `/d-beacon` command.
 
 ### Why Manual Registration?
 
-A CLI application is not told which window-manager workspace its terminal window belongs to, so the mapping is registered by hand.
+AeroSpace workspace numbers are not accessible from CLI applications — there is no reliable API to determine which workspace a terminal window belongs to.
 
 ### File Structure
 
@@ -212,7 +212,7 @@ Environment variable for properly handling notifications inside containers. Auto
 |-------|-------------|
 | `project` | Project name (shown in Slack notification) |
 | `device` | Device name (shown in Slack notification) |
-| `workspace` | OmniWM workspace name (for SketchyBar) |
+| `workspace` | AeroSpace workspace number (for SketchyBar) |
 | `tmux_session` | tmux session name（TUIOS では `tuios:<session>`） |
 | `tmux_window` | tmux window index |
 
@@ -283,7 +283,7 @@ ai-notify.sh --clear-cache        # Clear cache
 
 ### scripts/claude-status.sh
 
-Project state management. Works with OmniWM/tmux to identify workspaces.
+Project state management. Works with AeroSpace/tmux to identify workspaces.
 
 ```bash
 claude-status.sh set <project> <status> <workspace> [tmux_session] [tmux_window_index]
@@ -296,7 +296,7 @@ claude-status.sh cleanup          # Delete items not updated for 1+ hours
 
 ### scripts/beacon
 
-Manually registers the current git repository to an OmniWM workspace.
+Manually registers the current git repository to an AeroSpace workspace.
 
 ```bash
 beacon <workspace_number>
@@ -321,7 +321,7 @@ SketchyBar plugin. Controls workspace badge visibility.
 **Triggers**:
 - `claude_status_change`: On state file change
 - `front_app_switched`: On focus change (clears notification)
-- `wm_workspace_change`: On workspace change
+- `aerospace_workspace_change`: On workspace change
 
 ### templates/com.user.claude-status-watch.plist
 
@@ -367,7 +367,7 @@ set-hook -g client-session-changed 'run-shell -b "~/dotfiles/scripts/tmux-claude
 - 1Password CLI (`op`)
 - jq
 - SketchyBar
-- OmniWM
+- AeroSpace
 
 ### Common Configuration
 
@@ -583,7 +583,7 @@ cat ~/.local/share/claude/workspace_map.json | jq .
 
 ### Service Mode Commands
 
-Enter Service Mode with OmniWM `alt+shift+;`:
+Enter Service Mode with AeroSpace `alt+shift+;`:
 
 | Key | Action |
 |-----|--------|

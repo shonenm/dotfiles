@@ -22,7 +22,7 @@ TokyoNight Night テーマ + 透過背景。Ghostty / Neovim 統合対応。
 | Escape time | 0 | ESC 遅延なし（Neovim 対応） |
 | Renumber | ON | Window 削除時に自動採番 |
 | Activity | ON | 非アクティブ Window の変更を検知 |
-| Terminal title | `#{b:pane_current_path}` | ウィンドウマネージャーのウィンドウ検出用 |
+| Terminal title | `#{b:pane_current_path}` | aerospace ウィンドウ検出用 |
 | Status interval | 30秒 | リモート環境のfork回数を抑制 |
 
 ## キーバインド
@@ -71,8 +71,8 @@ prefix 不要のグループ移動キー（root table）:
 | `M-h` / `M-l` (`C-M-h` / `C-M-l`) | 同グループ内の前/次 session へ（名前順・循環） |
 | `M-j` / `M-k` (`C-M-j` / `C-M-k`) | 次/前のグループで最後に見ていた session へ（未記録なら先頭、ungrouped は末尾の 1 バケツ扱い・循環） |
 
-ローカル macOS では OmniWM が `alt-hjkl` / `alt-shift-hjkl` をウィンドウ操作で
-グローバルに掴んでいるため、`C-M-hjkl`（Ctrl+Option+hjkl）を使う。OmniWM の
+ローカル macOS では aerospace が `alt-hjkl` / `alt-shift-hjkl` をウィンドウ操作で
+グローバルに掴んでいるため、`C-M-hjkl`（Ctrl+Option+hjkl）を使う。aerospace の
 いない環境（リモート Linux 等）では `M-hjkl` がそのまま届く。
 
 `choose-tree` と `( / )` は共に名前順で巡回するため、後述の命名規約 (`rcon-*`, `proj-*`, `pers-*`, `ops-*`) に従うとカテゴリ単位で束ねて見える／辿れる。`prefix f` と `prefix C-f` の使い分けは [sesh.md](./sesh.md) 参照。
