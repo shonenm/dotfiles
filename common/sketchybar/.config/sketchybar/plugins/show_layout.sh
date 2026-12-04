@@ -5,6 +5,8 @@
 
 # shellcheck source=/dev/null
 source "$CONFIG_DIR/plugins/colors.sh"
+# shellcheck source=/dev/null
+source "$CONFIG_DIR/plugins/wm.sh"
 
 # Get current mode color
 THEME_COLOR=$(get_mode_color)
@@ -56,15 +58,15 @@ fi
 sketchybar --remove '/layout_item\..*/' 2>/dev/null
 
 # Get current workspace
-FOCUSED=$(aerospace list-workspaces --focused 2>/dev/null)
+FOCUSED=$(wm_focused_workspace)
 
 # Get all windows grouped by workspace
-WORKSPACES=$(aerospace list-workspaces --monitor all --empty no 2>/dev/null | sort)
+WORKSPACES=$(wm_workspaces | cut -f 1 | sort)
 
 INDEX=0
 for WS in $WORKSPACES; do
     # Get apps in this workspace with icons
-    APPS_RAW=$(aerospace list-windows --workspace "$WS" --format '%{app-name}' 2>/dev/null | sort -u)
+    APPS_RAW=$(wm_workspace_apps "$WS" | sort -u)
 
     if [ -z "$APPS_RAW" ]; then
         continue
@@ -106,7 +108,7 @@ for WS in $WORKSPACES; do
                background.height=36 \
                background.padding_left=8 \
                background.padding_right=8 \
-               click_script="aerospace workspace $WS; sketchybar --set layout_anchor popup.drawing=off"
+               click_script="omniwmctl workspace focus-name $WS; sketchybar --set layout_anchor popup.drawing=off"
 
     INDEX=$((INDEX + 1))
 done

@@ -4,14 +4,16 @@
 source "$CONFIG_DIR/plugins/icon_map.sh"
 # shellcheck source=/dev/null
 source "$CONFIG_DIR/plugins/colors.sh"
+# shellcheck source=/dev/null
+source "$CONFIG_DIR/plugins/wm.sh"
 
 # Get current mode color
 HIGHLIGHT_COLOR=$(get_mode_color)
 
 # Get focused workspace and focused app
-FOCUSED_WS=$(aerospace list-workspaces --focused)
-FOCUSED_APP=$(aerospace list-windows --focused --format '%{app-name}' 2>/dev/null)
-APPS=$(aerospace list-windows --workspace "$FOCUSED_WS" --format '%{app-name}' 2>/dev/null | sort -ur)  # ponytail: CLI がツリー順を返さないため名前の降順。ツリー順が取れるようになったら置き換える
+FOCUSED_WS=$(wm_focused_workspace)
+FOCUSED_APP=$(wm_focused_app)
+APPS=$(wm_workspace_apps "$FOCUSED_WS" | sort -ur)  # ponytail: 名前の降順。omniwmctl は layout 順で返すので、実機で並びを確かめたら sort を外す
 
 # State file to track current apps
 STATE_FILE="${XDG_RUNTIME_DIR:-${TMPDIR:-$HOME/.cache}}/sketchybar/apps_state"

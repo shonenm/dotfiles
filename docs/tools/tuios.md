@@ -104,9 +104,9 @@ Window modeの`w` / `x`（確認なしでwindowを閉じる）は外している
 |---|---|
 | `Ctrl+Alt+h` / `Ctrl+Alt+l` | 同じホスト内のsessionを前 / 次へ。spaceをまたぐ |
 | `Ctrl+Alt+j` / `Ctrl+Alt+k` | localの次 / 前のspaceへ |
-| `Alt+h/l` | 同じホスト内のsessionを前 / 次へ。AeroSpace使用時はCtrl付きキーを使う |
+| `Alt+h/l` | 同じホスト内のsessionを前 / 次へ。OmniWM使用時はCtrl付きキーを使う |
 
-sessionの前後移動はnative actionへ直接割り当て、shellやcommand popupを起動しない。ホスト巡回キーはTUIOS 0.10.1にない（[upstream #896](https://github.com/Gaurav-Gosain/tuios/issues/896)）。ホストをまたぐ移動は`prefix s`でホスト名またはsession名を検索して`Enter`で確定し、`prefix Tab`で元のsessionへ戻る。`Ctrl+Alt+j/k`はlocalのspace巡回用で、`Alt+j/k`はAeroSpaceとの競合を避けて割り当てない。
+sessionの前後移動はnative actionへ直接割り当て、shellやcommand popupを起動しない。ホスト巡回キーはTUIOS 0.10.1にない（[upstream #896](https://github.com/Gaurav-Gosain/tuios/issues/896)）。ホストをまたぐ移動は`prefix s`でホスト名またはsession名を検索して`Enter`で確定し、`prefix Tab`で元のsessionへ戻る。`Ctrl+Alt+j/k`はlocalのspace巡回用で、`Alt+j/k`はOmniWMとの競合を避けて割り当てない。
 
 project pickerはhome、dotfiles、ghq、zoxideのディレクトリ一覧を扱う。選択後はnativeの`switch-session --create --cwd`へ渡す。同名checkoutの衝突を避けるため、session名はディレクトリ名とパスのhashで作る。
 

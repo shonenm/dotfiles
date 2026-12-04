@@ -75,7 +75,7 @@
 - [Git](configuration/git-config.md)
 - [1Password](configuration/1password-integration.md)
 - [Modern CLI Tools](configuration/modern-cli-tools.md)
-- [AeroSpace + SketchyBar](configuration/sketchybar-aerospace.md)
+- [OmniWM + SketchyBar](configuration/sketchybar-omniwm.md)
 
 ## トラブルシューティング
 

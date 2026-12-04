@@ -1,3 +1,3 @@
-# Alt+数字 は AeroSpace の workspace 切替と競合するため、数字キー単体で sheet を切り替える
+# Alt+数字 は OmniWM の workspace 切替と競合するため、数字キー単体で sheet を切り替える
 for i in range(1, 10):
     BaseSheet.bindkey(str(i), f'jump-sheet-{i}')
