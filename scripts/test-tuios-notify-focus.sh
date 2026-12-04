@@ -34,13 +34,12 @@ cat > "$BIN/tmux" <<'EOF'
 #!/bin/bash
 exit 1
 EOF
-cat > "$BIN/omniwmctl" <<'EOF'
+cat > "$BIN/aerospace" <<'EOF'
 #!/bin/bash
-case "$2" in
-  active-workspace) echo '{"result":{"payload":{"workspace":{"displayName":"3"}}}}' ;;
-  focused-window) echo '{"result":{"payload":{"window":{"app":{"name":"Ghostty"}}}}}' ;;
-  workspaces) echo '{"result":{"payload":{"workspaces":[{"displayName":"3","display":{"name":"Built-in"},"isVisible":true,"counts":{"total":1}}]}}}' ;;
-  windows) echo '{"result":{"payload":{"windows":[{"app":{"name":"Ghostty"}}]}}}' ;;
+case "$*" in
+  "list-workspaces --focused") echo 3 ;;
+  "list-windows --focused --json") echo '[{"app-name":"Ghostty"}]' ;;
+  *) echo 3 ;;
 esac
 EOF
 cat > "$BIN/tuios" <<'EOF'
@@ -104,7 +103,6 @@ run_plugin() {
   : > "$STUB_LOG"
   mkdir -p "$TMP/sbconfig/plugins"
   : > "$TMP/sbconfig/plugins/colors.sh"
-  cp "$ROOT/common/sketchybar/.config/sketchybar/plugins/wm.sh" "$TMP/sbconfig/plugins/"
   CONFIG_DIR="$TMP/sbconfig" SENDER="$1" NAME=claude STUB_FOCUSED="$2" \
     bash "$ROOT/common/sketchybar/.config/sketchybar/plugins/claude.sh"
 }

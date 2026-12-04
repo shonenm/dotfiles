@@ -1,14 +1,14 @@
-# SketchyBar + OmniWM Integration
+# SketchyBar + AeroSpace Integration
 
-> **由来:** **Upstream** SketchyBar・OmniWM / **Configuration** workspace・keybinding設定 / **Custom** plugins・Pomodoro・通知連携（[区分](../provenance.md#区分)）
+> **由来:** **Upstream** SketchyBar・AeroSpace / **Configuration** workspace・keybinding設定 / **Custom** plugins・Pomodoro・通知連携（[区分](../provenance.md#区分)）
 
-A system that integrates the macOS tiling window manager OmniWM with the status bar SketchyBar to visualize workspaces and applications.
+A system that integrates the macOS tiling window manager AeroSpace with the status bar SketchyBar to visualize workspaces and applications.
 
 ## Overview
 
 - **Workspace Display**: Dynamically shows only active workspaces
 - **App Display**: Shows apps in the focused workspace as icons
-- **Mode Display**: Visualizes OmniWM key modes (Main/Service/Pomodoro)
+- **Mode Display**: Visualizes AeroSpace binding modes (Main/Service/Pomodoro)
 - **Pomodoro Timer**: Keyboard-only operable timer feature
 - **Layout Popup**: Popup display showing all workspaces
 - **Notification Badges**: Displays Claude Code notifications per workspace
@@ -31,7 +31,7 @@ A system that integrates the macOS tiling window manager OmniWM with the status 
 
 ## Mode Display
 
-`init.luau` defines 3 key modes:
+AeroSpace has 3 binding modes:
 
 ### Main Mode (Normal)
 
@@ -61,7 +61,7 @@ Additionally, keybinding help is displayed on the right:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ esc:exit  r:balance  f:float  c:clear-badges  ⌫:close-others │
+│ esc:exit  a:reload  r:reset  f:float  c:clear-badges  ⌫:close-others │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -134,7 +134,7 @@ Notifications from Claude Code (permission, idle, complete) are displayed as bad
 
 - Shows **all apps in current workspace as icons**
 - Focused app shows **icon + label + highlight**
-- Apps are ordered by name descending, so this does not always match `alt-h` / `alt-l`
+- Apps are ordered by name descending. `aerospace list-windows` returns name order only and the CLI exposes no tree order, so this does not always match `alt-h` / `alt-l`
 - Icon mapping uses upstream [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font) `icon_map.sh` (v3.0.28). Keep it in sync with the installed font version; only the shellcheck directive on line 2 is a local patch
 - Apps missing from upstream (e.g. Aqua Voice) are mapped in `workspace_apps.sh`
 
@@ -169,7 +169,7 @@ Press `alt+shift+/` to show a popup of all workspaces:
 | `alt+h/j/k/l` | Move focus (left/down/up/right) |
 | `alt+shift+h/j/k/l` | Move window |
 | `alt+shift+1-9` | Move window to workspace |
-| `alt+/` | Toggle split orientation |
+| `alt+/` | Switch layout (tiles/accordion) |
 | `alt+shift+/` | Show layout popup |
 | `alt+s` | Toggle SketchyBar visibility |
 | `alt+tab` | Return to previous workspace |
@@ -185,8 +185,9 @@ Use `alt+g` to switch to workspace G and `alt+p` to switch to workspace P. `alt+
 
 | Key | Action |
 |-----|--------|
-| `esc` | Return to Main Mode |
-| `r` | Balance window sizes |
+| `esc` | Return to Main Mode (reload config) |
+| `a` | Reload AeroSpace config |
+| `r` | Reset layout |
 | `f` | Toggle floating/tiling |
 | `c` | Clear all notification badges |
 | `backspace` | Close all other windows |
@@ -216,8 +217,7 @@ Use `alt+g` to switch to workspace G and `alt+p` to switch to workspace P. `alt+
     ├── workspaces.sh     # Workspace display
     ├── workspace_apps.sh # App display
     ├── mode.sh           # Mode display
-    ├── space.sh          # Workspace focus
-    ├── wm.sh             # OmniWM queries (omniwmctl)
+    ├── aerospace.sh      # Workspace focus
     ├── show_layout.sh    # Layout popup
     ├── claude.sh         # Notification badges
     ├── colors.sh         # Color definitions
@@ -226,25 +226,21 @@ Use `alt+g` to switch to workspace G and `alt+p` to switch to workspace P. `alt+
     └── pomodoro.sh       # Pomodoro timer display
 ```
 
-### OmniWM
+### AeroSpace
 
 ```
-~/.config/omniwm/
-├── settings.luau         # Workspaces, gaps, IPC
-└── init.luau             # Key bindings, modes, app rules, SketchyBar triggers
+~/.config/aerospace/
+└── aerospace.toml        # Window manager configuration
 ```
-
-Workspace IDs in OmniWM are numeric. Letter workspaces are IDs 10-35 with display names A-Z, and SketchyBar and the scripts use the display names.
-OmniWM reloads both files when they are saved.
 
 ## Event Flow
 
 ### On Workspace Change
 
 ```
-OmniWM (workspace change)
-    ↓ workspace.active event (init.luau)
-sketchybar --trigger wm_workspace_change
+AeroSpace (workspace change)
+    ↓ exec-on-workspace-change
+sketchybar --trigger aerospace_workspace_change
     ↓
 workspaces.sh  → Update workspace list
 workspace_apps.sh → Update app list
@@ -254,9 +250,9 @@ claude.sh → Update badges
 ### On Mode Change
 
 ```
-OmniWM (alt+shift+;)
-    ↓ keybinds.submap event (init.luau)
-sketchybar --trigger wm_mode_change MODE=<mode>
+AeroSpace (alt+shift+;)
+    ↓ on-mode-changed
+sketchybar --trigger aerospace_mode_change
     ↓
 mode.sh → Update mode display
         → Change all UI colors
@@ -308,11 +304,11 @@ sketchybar --reload
 ### Workspaces Not Updating
 
 ```bash
-# Check OmniWM state (IPC must be enabled)
-omniwmctl query workspaces --format table
+# Check AeroSpace state
+aerospace list-workspaces --all
 
 # Manual trigger
-sketchybar --trigger wm_workspace_change
+sketchybar --trigger aerospace_workspace_change
 ```
 
 ### Icons Not Displaying
@@ -325,6 +321,9 @@ ls ~/Library/Fonts/ | grep -i sketchybar
 ### Mode Changes Not Reflected
 
 ```bash
+# Reload AeroSpace config
+aerospace reload-config
+
 # Manual trigger
-sketchybar --trigger wm_mode_change MODE=main
+sketchybar --trigger aerospace_mode_change
 ```
