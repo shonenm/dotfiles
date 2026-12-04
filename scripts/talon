@@ -20,7 +20,7 @@ set -euo pipefail
 usage() { echo "Usage: talon [off|pop|rex|tabs] | talon pops [N]" >&2; exit 1; }
 
 case "${1:-}" in
-  ""|off|pop|rex|tabs) call="talon_voice_level(\"${1:-}\")"; label="Talon voice"; valid='^(off|pop|rex|tabs)$' ;;
+  ""|off|pop|rex|tabs) [[ $# -le 1 ]] || usage; call="talon_voice_level(\"${1:-}\")"; label="Talon voice"; valid='^(off|pop|rex|tabs)$' ;;
   pops)
     count="${2:-0}"
     [[ "$count" =~ ^[0-9]+$ ]] || usage
