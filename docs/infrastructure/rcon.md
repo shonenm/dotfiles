@@ -11,7 +11,7 @@ TUIOSでは[native Remote hosts](../tools/tuios.md#remote-hosts)でホストの�
 
 ## 現在の実装
 
-`common/zsh/.zshrc.common` 内のシェル関数として実装。
+`common/zsh/.zshrc.functions` 内のシェル関数として実装。
 
 ```bash
 rcon                      # fzf でターゲット選択

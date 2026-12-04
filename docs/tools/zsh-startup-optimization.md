@@ -85,6 +85,12 @@ only_nonzero_diffs = true
 
 自動`ls`は大きなdirectoryで遅くなる可能性があるが、現在は操作性を優先して残している。
 
+### シェル関数の再読み込み
+
+`claude`、`claude-as`、`rcon` などのシェル関数は `common/zsh/.zshrc.functions` に置く。`.zshrc.common` が起動時に読み込み、以後は `precmd` で `zstat` (builtin、fork なし) の mtime を比べ、変わっていれば読み直す。`git pull` や編集の後、開いているシェルでも次の prompt から新しい定義になる。1 回あたり約 20µs。
+
+何度読み込んでも結果が変わらないよう、このファイルには関数定義だけを書く。PATH の追加、hook の登録、`eval` は `.zshrc.common` に書く。ファイルから消した関数は、開いているシェルには残る。
+
 ### rip graveyard
 
 shell起動時にはgraveyardを走査しない。30日を超えた項目は必要なときだけ削除する。

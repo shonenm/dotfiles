@@ -668,7 +668,7 @@ dotfiles/
 │   ├── beacon                      # Manual workspace registration
 │   ├── tmux-claude-badge.sh        # tmux badge display
 │   └── tmux-claude-focus.sh        # tmux focus processing
-├── common/zsh/.zshrc.common        # _claude_context, dexec, rssh function definitions
+├── common/zsh/.zshrc.functions     # _claude_context, dexec, rssh function definitions
 ├── common/sketchybar/.config/sketchybar/
 │   └── plugins/
 │       └── claude.sh               # SketchyBar plugin (workspace-based)

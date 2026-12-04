@@ -94,7 +94,7 @@ tmux list-windows -a -F '#{session_name}|#{window_layout}' > ~/.cache/tmux-resto
 #### 2. 再起動 — **必ず rcon 経由で起動する**
 > 手動 `tmux new-session` で起動してはいけない。非対話 env で起動すると:
 > - `SHELL=bash` + 最小 PATH になり pane が nix/pixi zsh でなく bash に。
->   claude は zsh 関数(`.zshrc.common`)、pi は pixi/mise の PATH 依存なので起動不可。
+>   claude は zsh 関数(`.zshrc.functions`)、pi は pixi/mise の PATH 依存なので起動不可。
 > - server env に `~/.pixi/bin`(zsh の場所)が無く、display-popup(prefix g/G/Q 等)が
 >   `zsh` を見失い全 popup が無反応になる。
 >

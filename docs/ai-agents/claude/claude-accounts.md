@@ -25,7 +25,7 @@ claude-as work -c # 引数はそのまま claude に渡る
 
 ## 仕組み
 
-`.zshrc.common` の `claude-as()` が `CLAUDE_CONFIG_DIR` を `${XDG_STATE_HOME:-~/.local/state}/claude-accounts/<name>` にして `claude()` ラッパーを呼ぶ。
+`.zshrc.functions` の `claude-as()` が `CLAUDE_CONFIG_DIR` を `${XDG_STATE_HOME:-~/.local/state}/claude-accounts/<name>` にして `claude()` ラッパーを呼ぶ。
 
 | 項目 | 扱い |
 |------|------|

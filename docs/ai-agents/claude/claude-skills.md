@@ -235,7 +235,7 @@ interests:
 
 ### 前提
 
-- Mac: zsh + `rcon` コマンドが有効 (`common/zsh/.zshrc.common`)
+- Mac: zsh + `rcon` コマンドが有効 (`common/zsh/.zshrc.functions`)
 - リモート: dotfiles install済 (`~/dotfiles` に clone + `./install.sh [--no-sudo]`)
 - container: docker daemon と docker CLI 利用可能
 
