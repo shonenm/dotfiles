@@ -72,6 +72,8 @@ export FZF_DEFAULT_OPTS="
 export FZF_DEFAULT_COMMAND="fd --type f --hidden --exclude .git"
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND="fd --type d --hidden --exclude .git"
+# Ctrl+R は atuin に任せる。空にすると fzf --zsh が Ctrl+R を bind しない。
+FZF_CTRL_R_COMMAND=
 
 # --- forgit ---
 # Rename conflicting aliases (gsp is used by zsh-abbr for 'git stash pop')
