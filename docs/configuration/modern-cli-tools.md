@@ -78,17 +78,11 @@ npm backendのtool（`npm:cspell`など）は、依存関係の固定を`mise.lo
 - fdのglobal ignore: `common/fd/.config/fd/ignore`
 - bat: `common/bat/.config/bat/config`
 - Atuin: `common/atuin/.config/atuin/config.toml`
-- Atuin daemon (systemd user unit): `common/atuin/.config/systemd/user/atuin-daemon.service`
-- Atuin daemon (macOS launchd): `templates/com.user.atuin-daemon.plist`（`install.sh` がstow後に登録）
 - mise: `common/mise/.config/mise/config.toml`
 
 新しいtoolの登録方法は[新環境セットアップ](../install/setup-new-environment.md#新ツール追加時の登録先)を参照する。
 
-## Atuin daemon
+## Atuin
 
-`config.toml` で `enabled = true` のため、各ホストで atuin daemon が稼働している必要がある
-(daemon が無いと zsh-autosuggestions の検索が失敗する)。
-
-- `install.sh` がstow後にmacOSではLaunchAgentを再登録し、Linuxではsystemd user unitをenable・再起動する。
-- zsh とservice managerでは `TMPDIR` が異なるため、socketは `~/.local/share/atuin/atuin.sock` に固定する。
-- Linuxでsystemd user sessionが利用できない場合は、daemonを永続化できないためinstallを失敗扱いにする。
+- daemon は使わない。有効にすると履歴がコマンド終了まで DB に書かれず、実行中のコマンド (`claude`、`nvim`、`ssh` など) や終了フックが走らなかったコマンドが検索と zsh-autosuggestions の提案に出ない。
+- `Ctrl+R` は Atuin に割り当てる。`.zshrc.common` で `FZF_CTRL_R_COMMAND` を空にし、後から読み込む `fzf --zsh` が `Ctrl+R` を上書きしないようにしている。

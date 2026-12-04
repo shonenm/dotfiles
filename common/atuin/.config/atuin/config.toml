@@ -247,10 +247,9 @@ records = true
 # strategy = "auto"
 
 [daemon]
-## zsh は TMPDIR を ~/.cache/tmp に固定する一方、launchd は macOS 標準 TMPDIR を使う。
-## client と daemon が同じ socket を参照するよう、TMPDIR 非依存のパスに固定する。
-enabled = true
-socket_path = "~/.local/share/atuin/atuin.sock"
+## daemon は使わない。有効にすると履歴がコマンド終了まで DB に書かれず、
+## 実行中のコマンドや終了フックが走らなかったコマンドが検索・補完提案に出ない。
+# enabled = false
 
 ## How often the daemon should sync in seconds
 # sync_frequency = 300
