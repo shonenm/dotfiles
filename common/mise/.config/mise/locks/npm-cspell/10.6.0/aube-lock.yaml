@@ -342,8 +342,8 @@ packages:
       picomatch:
         optional: true
 
-  flatted@3.5.0:
-    resolution: {integrity: sha512-H1rcmGe7Uf0PeYcuqKoc+/0+b1QX5QEya1kPyJhx4JnZcQateq0R0MGBi6aHSPuptJ/EtnnP94/saw0M3pOJTw==}
+  flatted@3.5.1:
+    resolution: {integrity: sha512-qzp88St5qssOkS6hnWEvsFqE6SGoQtamMc6ghNo2s2idGn3rvHl/mdmLKQr5egZeVcqHfVCXtPoY+DP0flzPTg==}
 
   gensequence@8.0.8:
     resolution: {integrity: sha512-omMVniXEXpdx/vKxGnPRoO2394Otlze28TyxECbFVyoSpZ9H3EO7lemjcB12OpQJzRW4e5tt/dL1rOxry6aMHg==}
@@ -738,7 +738,7 @@ snapshots:
       cspell-glob: 10.6.0
       cspell-io: 10.6.0
       cspell-lib: 10.6.0
-      flatted: 3.5.0
+      flatted: 3.5.1
       semver: 7.8.6
       tinyglobby: 0.2.17
 
@@ -754,7 +754,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  flatted@3.5.0: {}
+  flatted@3.5.1: {}
 
   gensequence@8.0.8: {}
 
