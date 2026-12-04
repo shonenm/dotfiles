@@ -3,7 +3,7 @@
 # Usage: claude-fallback.sh <on|off|status|setup>
 #
 # Anthropic API障害時にOpenRouter経由でClaude Codeを使うための切替スクリプト。
-# .zshrc.common の claude() ラッパー関数と連携して動作する。
+# .zshrc.functions の claude() ラッパー関数と連携して動作する。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

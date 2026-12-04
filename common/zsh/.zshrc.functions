@@ -1,0 +1,382 @@
+# シェル関数の定義だけを置く。.zshrc.common が起動時に読み込み、以後は precmd で
+# 変更を検知して読み直すので、何度 source しても結果が変わらない内容に限る
+# (PATH の追加、hook の登録、eval などは .zshrc.common に書く)。
+
+# --- Claude Code fallback wrapper ---
+# Anthropic API障害時にOpenRouter経由で動作させる
+# 切替: claude-fallback.sh on/off
+# 対話セッション起動時にのみ --name を自動注入する判定
+# --name/--resume/--continue 指定時、または subcommand 実行時はスキップ
+_claude_is_subcommand() {
+  case "${1:-}" in
+    agents|auth|auto-mode|doctor|install|mcp|plugin|plugins|setup-token|update|upgrade) return 0 ;;
+  esac
+  return 1
+}
+
+_claude_should_auto_name() {
+  _claude_is_subcommand "$@" && return 1
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -n|--name|--name=*|-r|--resume|--resume=*|--continue) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+# 対話起動のときだけアカウントを選ばせる。print・help・version・subcommand はスキップ
+_claude_wants_account_pick() {
+  _claude_is_subcommand "$@" && return 1
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -p|--print|-h|--help|-v|--version) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+# claude-as のアカウントを ai-usage claude の使用量付きで fzf から選び、名前を出力する。
+# current か weekly が 100% のアカウントは候補に出さない。残りが 1 つだけならそれを選ぶ。
+# 色は tmux-agent-sidebar.sh の USAGE に合わせる (label・残り時間は dim、gauge・% は橙)。
+# 追加アカウントが無いか全アカウントが 100% なら何も出力しない (既定で起動)。fzf を Esc で抜けたら非 0
+_claude_pick_account() {
+  local base="${XDG_STATE_HOME:-$HOME/.local/state}/claude-accounts"
+  local -a names=(default "$base"/*(N/:t)) lines rows
+  (( $#names > 1 )) || return 0
+  # ai-usage は既定・各アカウントの順に 2 行 (current, weekly) ずつ、取得失敗は "--" の 1 行を出す
+  (( $+commands[ai-usage] )) && lines=("${(@f)$(ai-usage claude 2>/dev/null)}")
+  local name a b w row sep=$'\x1f' i=1 width=0 n_ok=0 ok_name sel
+  local dim=$'\e[2m' col=$'\e[38;2;255;102;0m' rst=$'\e[0m'
+  local -a f
+  for name in $names; do (( $#name > width )) && width=$#name; done
+  for name in $names; do
+    a=$lines[i] b=$lines[i+1]
+    if [[ -z $a || $a == *${sep}-- ]]; then
+      rows+=("${(r:width:)name}  ${dim}--${rst}")
+      (( i++ ))
+      continue
+    fi
+    (( i += 2 ))
+    [[ $a$b == *${sep}100%${sep}* ]] && continue
+    row="${(r:width:)name}"
+    for w in $a $b; do
+      f=("${(@ps:$sep:)w}")   # icon label gauge pct remaining
+      row+="  ${dim}${f[2]#$name }${rst} ${col}${f[3]} ${(l:3:)f[4]}${rst} ${dim}${(r:6:)f[5]}${rst}"
+    done
+    rows+=($row)
+    (( n_ok++ ))
+    ok_name=$name
+  done
+  if (( n_ok == 1 )); then
+    print -u2 "claude: 使用量に余裕のある $ok_name で起動する"
+    print -r -- $ok_name
+    return
+  fi
+  if (( ! $#rows )); then
+    print -u2 "claude: 全アカウントが 100% のため既定で起動する"
+    return
+  fi
+  sel="$(print -rl -- $rows | fzf --ansi --height=~10 --reverse --no-info --prompt='account> ')" || return
+  print -r -- ${sel%% *}
+}
+
+claude() {
+  if [[ -z $CLAUDE_CONFIG_DIR && -t 0 && -t 1 ]] && (( $+commands[fzf] )) && _claude_wants_account_pick "$@"; then
+    local account
+    account="$(_claude_pick_account)" || return
+    if [[ -n $account && $account != default ]]; then
+      claude-as "$account" "$@"
+      return
+    fi
+  fi
+  # Disable bracketed paste while claude runs so Cmd+V in its auth prompts
+  # (`claude auth login`, `claude setup-token`) delivers plain keystrokes
+  # — the raw-mode reader there rejects \e[200~...\e[201~ markers.
+  # Restore after so the zsh prompt keeps bracketed-paste protections.
+  # Skip when stdout is piped so the markers don't corrupt the output.
+  [[ -t 1 ]] && printf '\033[?2004l'
+  local rc
+  local -a name_args=()
+  if _claude_should_auto_name "$@"; then
+    local auto_name
+    auto_name="$(git -C "$PWD" branch --show-current 2>/dev/null)"
+    [[ -z "$auto_name" ]] && auto_name="$(basename "$PWD")"
+    [[ -n "$auto_name" ]] && name_args=(--name "$auto_name")
+  fi
+  if [[ -f "$HOME/.local/share/claude-fallback/active" ]]; then
+    local fallback_env="$HOME/.local/share/claude-fallback/env"
+    source "$fallback_env"
+    ANTHROPIC_BASE_URL="https://openrouter.ai/api" \
+    ANTHROPIC_API_KEY="$OPENROUTER_API_KEY" \
+    command claude "${name_args[@]}" "$@"
+  else
+    command claude "${name_args[@]}" "$@"
+  fi
+  rc=$?
+  [[ -t 1 ]] && printf '\033[?2004h'
+  return $rc
+}
+
+# --- Claude Code アカウント切替 ---
+# 追加アカウントは CLAUDE_CONFIG_DIR で認証情報と .claude.json だけを分離し、
+# 設定・履歴・プラグインは ~/.claude への symlink で共有する。初回のみ /login が必要
+claude-as() {
+  local name="${1:-}"
+  if [[ ! "$name" =~ '^[A-Za-z0-9_-]+$' ]]; then
+    print -u2 "usage: claude-as <name> [claude args...]"
+    return 2
+  fi
+  shift
+  local dir="${XDG_STATE_HOME:-$HOME/.local/state}/claude-accounts/$name" src
+  mkdir -p "$dir" || return
+  # ~/.claude に後から増えた項目も起動ごとに追従する
+  for src in "$HOME"/.claude/*(DN); do
+    [[ "${src:t}" == .credentials.json ]] && continue
+    [[ -e "$dir/${src:t}" || -L "$dir/${src:t}" ]] || ln -s "$src" "$dir/${src:t}"
+  done
+  # MCP・trust 設定は引き継ぎ、ログイン中アカウントの情報だけ外す
+  if [[ ! -f "$dir/.claude.json" && -f "$HOME/.claude.json" ]]; then
+    jq 'del(.oauthAccount)' "$HOME/.claude.json" >"$dir/.claude.json" || return
+  fi
+  CLAUDE_CONFIG_DIR="$dir" claude "$@"
+}
+
+# --- Claude Context helpers ---
+# CLAUDE_CONTEXT: Claude通知システム用のコンテキスト情報を環境間で伝播
+
+# 内部関数: 現在の環境からコンテキストを生成
+_claude_context() {
+  local project="${CLAUDE_PROJECT:-$(basename "$PWD")}"
+  local device="$(hostname -s)"
+  local workspace="" tmux_session="" tmux_window=""
+
+  # tmux情報
+  if [[ -n "$TMUX" ]]; then
+    tmux_session=$(tmux display-message -p '#S' 2>/dev/null)
+    tmux_window=$(tmux display-message -p '#I' 2>/dev/null)
+  fi
+
+  # 手動マッピングからworkspaceを取得
+  local map_file="${HOME}/.local/share/claude/workspace_map.json"
+  if [[ -f "$map_file" ]]; then
+    local env_key
+    env_key=$(git rev-parse --show-toplevel 2>/dev/null)
+    [[ -z "$env_key" ]] && env_key="$PWD"
+    workspace=$(jq -r --arg key "$env_key" '.[$key].workspace // ""' "$map_file" 2>/dev/null)
+  fi
+
+  echo "{\"project\":\"$project\",\"device\":\"$device\",\"workspace\":\"$workspace\",\"tmux_session\":\"$tmux_session\",\"tmux_window\":\"$tmux_window\"}"
+}
+
+# Dockerコンテナ進入 (CLAUDE_CONTEXT 自動設定/継承)
+# Usage: dexec <container> [command...]
+# Example: dexec my-container bash
+#          CLAUDE_PROJECT=myproject dexec container zsh
+dexec() {
+  local container="$1"
+  [[ -z "$container" ]] && { echo "Usage: dexec <container> [command...]" >&2; return 1; }
+  shift
+
+  # 既存の CLAUDE_CONTEXT があれば継承、なければ新規生成
+  local context="${CLAUDE_CONTEXT:-$(_claude_context)}"
+
+  docker exec -it -e TERM="$TERM" -e COLORTERM="$COLORTERM" -e CLAUDE_CONTEXT="$context" "$container" "${@:-bash}"
+}
+
+# 現在ブランチを base と3点diffでレビュー (codereview.nvim の :CodeReview)
+# Usage: codereview-branch [base-ref]   (省略時 origin/HEAD)
+codereview-branch() {
+  nvim -c "CodeReview ${1:-origin/HEAD}...HEAD"
+}
+# cr / crb は zsh-abbr（common/zsh-abbr）で定義する
+
+# リモートSSH接続 (CLAUDE_CONTEXT 自動設定)
+# Usage: rssh [ssh-options] <host> [command]
+# Example: rssh remote-server
+#          rssh -p 2222 user@remote-server
+#          rssh remote-server "cd /app && ls"
+rssh() {
+  local context="$(_claude_context)"
+  local args=()
+  local host=""
+  local cmd_start=-1
+
+  # 引数解析: オプション、ホスト、コマンドを分離
+  local i=1
+  for arg in "$@"; do
+    if [[ -z "$host" ]]; then
+      if [[ "$arg" == -* ]]; then
+        # オプション (-p, -i など)
+        args+=("$arg")
+        # 次の引数がオプションの値かチェック
+        if [[ "$arg" =~ ^-[pioJLRDWFl]$ ]]; then
+          # 値を持つオプション: 次の引数を待つ
+          :
+        fi
+      elif [[ "${args[-1]:-}" =~ ^-[pioJLRDWFl]$ ]]; then
+        # 前のオプションの値
+        args+=("$arg")
+      else
+        # ホスト名
+        host="$arg"
+        args+=("$arg")
+        cmd_start=$((i + 1))
+      fi
+    fi
+    ((i++))
+  done
+
+  if [[ -z "$host" ]]; then
+    echo "Usage: rssh [ssh-options] <host> [command]" >&2
+    return 1
+  fi
+
+  # コマンド部分を取得
+  local cmd=""
+  if [[ $cmd_start -le $# ]]; then
+    cmd="${@:$cmd_start}"
+  fi
+
+  if [[ -n "$cmd" ]]; then
+    # コマンド指定あり: 環境変数を注入して実行
+    ssh "${args[@]}" "export CLAUDE_CONTEXT='$context' && $cmd"
+  else
+    # インタラクティブ: リモートシェル起動時に設定
+    ssh -t "${args[@]}" "export CLAUDE_CONTEXT='$context' && exec \$SHELL -l"
+  fi
+}
+
+# リモート接続 (SSH + host tmux + Docker をワンコマンドで)
+# Usage: rcon [host:container | host] [tmux-session]
+#   rcon                      → fzf でターゲット選択
+#   rcon myhost:myproject-dev   → 直接指定 (host:container)
+#   rcon pi-500               → 直接指定 (host のみ)
+#   rcon pi-500 dev           → セッション名を明示指定
+# Targets for fzf: ~/.config/rcon/targets (1行1ターゲット: host:container or host)
+#
+# Architecture (2026-04 onwards):
+#   - tmux はリモートホスト側で1サーバー集約
+#   - container 指定時: session名=container名で、default-command に tmux-docker-enter を設定
+#     → pane分割/新window で自動的に docker exec (cwd 引き継ぎ付き)
+rcon() {
+  local target="$1" session="$2"
+
+  if [[ -z "$target" ]]; then
+    local config_file="${XDG_CONFIG_HOME:-$HOME/.config}/rcon/targets"
+    [[ ! -f "$config_file" ]] && { echo "rcon: config not found: $config_file" >&2; return 1; }
+    target=$(command grep -v '^\s*#' "$config_file" | command grep -v '^\s*$' | fzf --prompt="rcon> ")
+    [[ -z "$target" ]] && return 1
+  fi
+
+  local host container
+  if [[ "$target" == *:* ]]; then
+    host="${target%%:*}"
+    container="${target#*:}"
+  else
+    host="$target"
+  fi
+
+  local context="${CLAUDE_CONTEXT:-$(_claude_context)}"
+
+  if [[ -n "$container" ]]; then
+    # tmux session name = container name (sanitized: tmux disallows ":" and ".")
+    local sess="${session:-$container}"
+    sess="${sess//:/-}"
+    sess="${sess//./-}"
+
+    # Remote-side script: host tmux + docker exec via wrapper
+    # - new-session -A: attach if exists, create otherwise
+    # - set-option default-command: subsequent pane splits / new windows also run the wrapper
+    # - absolute path so tmux's /bin/sh can locate the wrapper without PATH hacks
+    # PATH picks up the source-built tmux 3.7b from ~/.local/bin (no-sudo
+    # install path via install_tmux_source), or /usr/bin/tmux in sudo mode.
+    # We deliberately avoid pixi's conda-forge tmux 3.6 because it crashes
+    # on attach under xterm-ghostty ("server exited unexpectedly"), and the
+    # Ubuntu 22.04 system tmux 3.2a lacks allow-passthrough / 3.3+ options.
+    # Propagate rcon provenance so downstream tools (env-context inside
+    # container, tmux-pane-context on host, etc.) never have to guess:
+    #   - RCON_* env vars travel with ssh → docker exec into the container.
+    #   - tmux user options @rcon-* attach to the session for host-side
+    #     tools that don't inherit env (popup wrappers, pane-context).
+    ssh -t "$host" "
+      set -e
+      export PATH=\"\$HOME/.local/bin:\$PATH\"
+      export TERMINFO_DIRS=\"\$HOME/.terminfo:/usr/share/terminfo:/lib/terminfo\"
+      export CLAUDE_CONTEXT='$context'
+      export RCON_HOST_MACHINE='$host'
+      export RCON_CONTAINER='$container'
+      export RCON_HOST_HOME=\"\$HOME\"
+      cmd=\"\$HOME/dotfiles/scripts/tmux-docker-enter '$container'\"
+      container_wd=\$(docker inspect '$container' --format '{{.Config.WorkingDir}}' 2>/dev/null)
+      [ -z \"\$container_wd\" ] && container_wd=\"/\"
+      tmux new-session -A -d -s '$sess' -c \"\$container_wd\" \"\$cmd\" 2>/dev/null || true
+      tmux set-option -t '$sess' default-command \"\$cmd\"
+      tmux set-option -t '$sess' '@rcon-host' '$host'
+      tmux set-option -t '$sess' '@rcon-container' '$container'
+      tmux set-option -t '$sess' '@rcon-container-home' \"\$container_wd\"
+      exec tmux attach-session -t '$sess'
+    "
+  else
+    # Host-only: attach or create a plain host tmux session (no docker).
+    # If the session name matches a directory under $HOME on the remote
+    # host, use it as -c so the session opens at the project root. This
+    # makes `rcon myhost myproject` land in ~/myproject without manual cd.
+    local sess="${session:-main}"
+    # PATH order: .local/bin BEFORE .pixi/bin so that the source-built
+    # tmux 3.7b at ~/.local/bin/tmux wins over pixi's conda-forge tmux 3.6.
+    # The conda-forge build crashes on attach under xterm-ghostty (same
+    # reason documented in the container branch above). pixi stays on PATH
+    # for tools that only live there (e.g. zsh on no-sudo hosts).
+    ssh -t "$host" "
+      export PATH=\"\$HOME/.local/bin:\$HOME/.pixi/bin:\$PATH\"
+      export TERMINFO_DIRS=\"\$HOME/.terminfo:/usr/share/terminfo:/lib/terminfo\"
+      export CLAUDE_CONTEXT='$context'
+      export RCON_HOST_MACHINE='$host'
+      # Force SHELL to zsh path if available so that any tmux server
+      # *first started by this rcon* sees SHELL=zsh in env. (default-command
+      # in tmux.conf is now a runtime resolver that picks up zsh on its own,
+      # so we no longer need to set-option default-command/default-shell at
+      # runtime — those overrides on a running server were causing it to
+      # exit unexpectedly during the subsequent attach.)
+      zsh_bin=\$(command -v zsh 2>/dev/null) && export SHELL=\"\$zsh_bin\"
+      cwd=\"\$HOME\"
+      [ -d \"\$HOME/$sess\" ] && cwd=\"\$HOME/$sess\"
+      tmux new-session -A -d -s '$sess' -c \"\$cwd\" 2>/dev/null || true
+      tmux set-option -t '$sess' '@rcon-host' '$host'
+      exec tmux attach-session -t '$sess'
+    "
+  fi
+}
+
+# ----------------------------------------------------------------------------
+# dotsync: push local dotfiles + pull on the remote host in one shot
+# ----------------------------------------------------------------------------
+# Mac is the source of truth; the remote host is the only Linux git clone
+# (containers read its clone via bind mount, no separate pull needed).
+# post-merge git hook there broadcasts `tmux source-file` to all running
+# servers, so tmux config edits propagate without manual prefix+r on remote.
+# The host's SSH alias lives outside git in ~/.config/dotsync/host.
+#
+# Usage: dotsync           # push current branch + remote pull
+#        dotsync --no-pull # push only (skip remote pull, useful when offline)
+dotsync() {
+  local skip_pull=false
+  [[ "$1" == "--no-pull" ]] && skip_pull=true
+
+  local repo_dir="${DOTFILES_DIR:-$HOME/dotfiles}"
+  ( cd "$repo_dir" && git push ) || { echo "dotsync: push failed" >&2; return 1; }
+
+  if [[ "$skip_pull" == "false" ]]; then
+    local host_file="${XDG_CONFIG_HOME:-$HOME/.config}/dotsync/host"
+    local host
+    [[ -r "$host_file" ]] && host="$(<"$host_file")"
+    if [[ -z "$host" ]]; then
+      echo "dotsync: $host_file not set, skipped remote pull" >&2
+      return 0
+    fi
+    ssh -o ConnectTimeout=5 "$host" 'cd ~/dotfiles && git pull --ff-only' \
+      || { echo "dotsync: $host pull failed (push succeeded)" >&2; return 1; }
+  fi
+}

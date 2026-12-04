@@ -19,7 +19,7 @@ Maxサブスクリプション(OAuth認証)利用時、Anthropic API障害でCla
     -> command claude -> OpenRouter API (従量課金)
 ```
 
-`.zshrc.common` の `claude()` ラッパー関数がフラグファイルの有無で動的に環境変数を切り替える。
+`.zshrc.functions` の `claude()` ラッパー関数がフラグファイルの有無で動的に環境変数を切り替える。
 
 ## セットアップ
 
@@ -66,7 +66,7 @@ claude-fallback.sh status
 
 ```
 scripts/claude-fallback.sh              # 管理スクリプト
-common/zsh/.zshrc.common                # claude() ラッパー関数
+common/zsh/.zshrc.functions             # claude() ラッパー関数
 ```
 
 ### 状態ファイル

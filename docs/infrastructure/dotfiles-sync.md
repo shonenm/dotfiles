@@ -63,7 +63,7 @@ container 内では:
   - stow で `~/.config/...` 等の symlink 作成
   - `pixi-packages.txt` 等で user-scope tool 導入
 - 以降、myhost 側で dotfiles が更新されれば mount 経由で即時反映 (symlink の指す先が更新されるだけ)
-- 設定反映: tmux は host 側 server なので myhost post-merge hook で reload 済み。zsh は `exec zsh` or 新規 shell で。
+- 設定反映: tmux は host 側 server なので myhost post-merge hook で reload 済み。zsh は `.zshrc.functions` の関数だけ次の prompt で自動反映され、それ以外は `exec zsh` or 新規 shell で。
 
 #### compose.yml 設定例
 
@@ -110,7 +110,8 @@ dotfiles の中身 (config) を変えただけなら **再 install 不要**。�
 | symlink (`~/.config/tmux/tmux.conf` 等) | 各環境で `stow` | 初回 install.sh で 1 回作る |
 | system パッケージ (zsh, tmux, gh 等) | apt / pixi / source build | 環境ごと 1 回 install.sh |
 | tmux 設定の live reload | post-merge hook | myhost で自動、Mac は手動 `prefix+r` |
-| zsh 設定の live reload | (手動 `exec zsh`) | 自動化しない (副作用大) |
+| zsh 関数 (`.zshrc.functions`) の live reload | precmd で mtime を検知して再読み込み | 自動 (次の prompt) |
+| それ以外の zsh 設定の live reload | (手動 `exec zsh`) | 自動化しない (副作用大) |
 
 ## トラブルシュート
 
