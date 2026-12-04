@@ -5,11 +5,14 @@
 
 # shellcheck source=/dev/null
 source "$CONFIG_DIR/plugins/colors.sh"
+# shellcheck source=/dev/null
+source "$CONFIG_DIR/plugins/wm.sh"
 
 # モード取得・キャッシュ
 MODE_FILE="${XDG_RUNTIME_DIR:-${TMPDIR:-$HOME/.cache}}/sketchybar/mode"
 mkdir -p "$(dirname "$MODE_FILE")"
-MODE=$(aerospace list-modes --current 2>/dev/null || echo "main")
+# OmniWM の init.luau が wm_mode_change イベントに MODE を付けて送る
+MODE="${MODE:-main}"
 echo "$MODE" > "$MODE_FILE"
 
 # 現在のモード色を取得
@@ -20,7 +23,7 @@ case "$MODE" in
     service)
         ICON="⚙"
         LABEL="SERVICE"
-        HELP="esc:exit  a:reload  r:reset  f:float  c:clear-badges  ⌫:close-others"
+        HELP="esc:exit  r:balance  f:float  c:clear-badges  ⌫:close-others"
         ;;
     timer)
         ICON="󰔛"
@@ -73,9 +76,9 @@ sketchybar --set layout_anchor popup.background.border_color="$MODE_COLOR" 2>/de
 # ポップアップ内のフォーカスワークスペースアイテムも更新
 POPUP_STATE=$(sketchybar --query layout_anchor 2>/dev/null | jq -r '.popup.drawing' 2>/dev/null)
 if [ "$POPUP_STATE" = "on" ]; then
-    FOCUSED_WS=$(aerospace list-workspaces --focused 2>/dev/null)
+    FOCUSED_WS=$(wm_focused_workspace)
     INDEX=0
-    for WS in $(aerospace list-workspaces --monitor all --empty no 2>/dev/null | sort); do
+    for WS in $(wm_workspaces | cut -f 1 | sort); do
         if [ "$WS" = "$FOCUSED_WS" ]; then
             sketchybar --set "layout_item.$INDEX" background.color="$MODE_COLOR" 2>/dev/null
         fi

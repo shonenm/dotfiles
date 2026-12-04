@@ -4,6 +4,8 @@
 
 # shellcheck source=/dev/null
 source "$CONFIG_DIR/plugins/colors.sh"
+# shellcheck source=/dev/null
+source "$CONFIG_DIR/plugins/wm.sh"
 
 STATUS_DIR="${DOTFILES_SHARED_DIR:-$HOME/.cache}/claude/status"
 FOCUS_STATE_FILE="${XDG_RUNTIME_DIR:-${TMPDIR:-$HOME/.cache}}/sketchybar/workspace_focus"
@@ -98,13 +100,10 @@ start_clear_timer() {
 # 3-stage logic for window focus change
 handle_focus_change() {
   local focused_ws
-  focused_ws=$(aerospace list-workspaces --focused 2>/dev/null)
-
-  local focused
-  focused=$(aerospace list-windows --focused --json 2>/dev/null)
+  focused_ws=$(wm_focused_workspace)
 
   local app_name
-  app_name=$(echo "$focused" | jq -r '.[0]["app-name"] // ""' 2>/dev/null)
+  app_name=$(wm_focused_app)
 
   local now
   now=$(date +%s)
@@ -152,13 +151,10 @@ handle_focus_change() {
 # When notification arrives, (re)start timer if focused workspace has notifications
 handle_notification_arrived() {
   local focused_ws
-  focused_ws=$(aerospace list-workspaces --focused 2>/dev/null)
-
-  local focused
-  focused=$(aerospace list-windows --focused --json 2>/dev/null)
+  focused_ws=$(wm_focused_workspace)
 
   local app_name
-  app_name=$(echo "$focused" | jq -r '.[0]["app-name"] // ""' 2>/dev/null)
+  app_name=$(wm_focused_app)
 
   # Only process for VS Code or terminal apps
   case "$app_name" in
@@ -198,15 +194,15 @@ handle_notification_arrived() {
 # Update badges (workspace + app)
 update_badges() {
   local focused_ws
-  focused_ws=$(aerospace list-workspaces --focused 2>/dev/null)
+  focused_ws=$(wm_focused_workspace)
 
   # Get focused app
   local focused_app
-  focused_app=$(aerospace list-windows --focused --json 2>/dev/null | jq -r '.[0]["app-name"] // ""' 2>/dev/null)
+  focused_app=$(wm_focused_app)
 
   # Get active workspaces
   local workspaces
-  workspaces=$(aerospace list-workspaces --monitor all --empty no 2>/dev/null)
+  workspaces=$(wm_workspaces | cut -f 1)
 
   # Collect notifications (bash 3.2 compatible - no associative arrays)
   local ws_counts=""
@@ -280,7 +276,7 @@ update_badges() {
 
   # Update app badges (apps in focused workspace)
   local focused_apps
-  focused_apps=$(aerospace list-windows --workspace "$focused_ws" --format '%{app-name}' 2>/dev/null | sort -u)
+  focused_apps=$(wm_workspace_apps "$focused_ws" | sort -u)
 
   # Check if timer is active (for dim color)
   local current_badge_color="$BADGE_COLOR"
@@ -322,7 +318,7 @@ update_badges() {
 
 # Main
 main() {
-  if [[ "$SENDER" == "front_app_switched" || "$SENDER" == "aerospace_workspace_change" ]]; then
+  if [[ "$SENDER" == "front_app_switched" || "$SENDER" == "wm_workspace_change" ]]; then
     handle_focus_change
   elif [[ "$SENDER" == "claude_status_change" ]]; then
     handle_notification_arrived

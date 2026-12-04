@@ -8,7 +8,7 @@ Claude Code で使用可能なカスタムスキルのリファレンス。
 
 | スキル | 説明 |
 |--------|------|
-| `/d-beacon` | AeroSpace ワークスペースに環境を紐付け |
+| `/d-beacon` | OmniWM ワークスペースに環境を紐付け |
 | `/d-commit` | セッション内の変更を分析してコミット作成 |
 | `/d-diff-explain` | hunk 単位の解説つき差分ビュー HTML を生成 |
 | `/d-news` | プロファイルベースのパーソナライズドニュース収集 |
@@ -20,7 +20,7 @@ Ralph系スキルは[Ralph概要](../ralph/overview.md)を参照。
 
 ## /d-beacon
 
-現在の環境を AeroSpace ワークスペースに紐付けます。通知バッジを正しいワークスペースに表示するために使用します。
+現在の環境を OmniWM ワークスペースに紐付けます。通知バッジを正しいワークスペースに表示するために使用します。
 
 ### 使い方
 
@@ -274,7 +274,7 @@ interests:
 ### 対象ドキュメント
 
 - `docs/tools/` - Neovim、tmux、Zsh、Starshipなど
-- `docs/configuration/` - Git、1Password、CLI、AeroSpace / SketchyBar
+- `docs/configuration/` - Git、1Password、CLI、OmniWM / SketchyBar
 - `docs/infrastructure/` - database、rcon、同期、gateway
 - `docs/ai-agents/claude/` - Claude Code
 - `docs/install/` - install手順

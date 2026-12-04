@@ -1,5 +1,5 @@
 #!/bin/bash
-# Claude Beacon - Register current environment to aerospace workspace
+# Claude Beacon - Register current environment to OmniWM workspace
 # Usage: beacon <workspace_number>
 
 set -euo pipefail

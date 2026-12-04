@@ -23,9 +23,9 @@ default=(
 )
 sketchybar --default "${default[@]}"
 
-##### AeroSpace Events #####
-sketchybar --add event aerospace_workspace_change
-sketchybar --add event aerospace_mode_change
+##### OmniWM Events #####
+sketchybar --add event wm_workspace_change
+sketchybar --add event wm_mode_change
 
 ##### Claude Code Events #####
 sketchybar --add event claude_status_change
@@ -36,7 +36,7 @@ sketchybar --add event mode_color_changed
 
 ##### Mode Indicator (always visible) #####
 sketchybar --add item mode_indicator left \
-           --subscribe mode_indicator aerospace_mode_change \
+           --subscribe mode_indicator wm_mode_change \
            --set mode_indicator \
            icon="󰍹" \
            icon.font="Hack Nerd Font:Bold:12.0" \
@@ -58,21 +58,21 @@ sketchybar --add item mode_indicator left \
 
 ##### Claude Code Badge Trigger (updates workspace badges) #####
 sketchybar --add item claude_trigger right \
-           --subscribe claude_trigger claude_status_change front_app_switched aerospace_workspace_change \
+           --subscribe claude_trigger claude_status_change front_app_switched wm_workspace_change \
            --set claude_trigger \
            drawing=off \
            script="$PLUGIN_DIR/claude.sh"
 
 ##### Trigger for app updates #####
 sketchybar --add item app_trigger right \
-           --subscribe app_trigger aerospace_workspace_change front_app_switched mode_color_changed \
+           --subscribe app_trigger wm_workspace_change front_app_switched mode_color_changed \
            --set app_trigger \
            drawing=off \
            script="$PLUGIN_DIR/workspace_apps.sh"
 
 ##### Trigger for workspace updates #####
 sketchybar --add item workspace_trigger right \
-           --subscribe workspace_trigger aerospace_workspace_change mode_color_changed display_change \
+           --subscribe workspace_trigger wm_workspace_change mode_color_changed display_change \
            --set workspace_trigger \
            drawing=off \
            script="$PLUGIN_DIR/workspaces.sh"

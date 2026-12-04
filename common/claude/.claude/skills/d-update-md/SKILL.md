@@ -31,7 +31,7 @@ when_to_use: "Use after completing code changes when related documentation in do
    - `docs/configuration/git-config.md` - Git設定
    - `docs/configuration/modern-cli-tools.md` - CLIツール
    - `docs/configuration/1password-integration.md` - 1Password連携
-   - `docs/configuration/sketchybar-aerospace.md` - AeroSpace / SketchyBar
+   - `docs/configuration/sketchybar-omniwm.md` - OmniWM / SketchyBar
    - `docs/infrastructure/*.md` - database、rcon、同期、gateway
    - `docs/ai-agents/claude/*.md` - Claude Code連携
    - `docs/install/*.md` - インストール手順
