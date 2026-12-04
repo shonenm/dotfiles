@@ -332,26 +332,34 @@ _claude_wants_account_pick() {
 }
 
 # claude-as のアカウントを ai-usage claude の使用量付きで fzf から選び、名前を出力する。
-# 使用量が current・weekly とも 100% 未満のアカウントが 1 つだけならそれを選ぶ。
-# 追加アカウントが無ければ何も出力しない。fzf を Esc で抜けたら非 0
+# current か weekly が 100% のアカウントは候補に出さない。残りが 1 つだけならそれを選ぶ。
+# 色は tmux-agent-sidebar.sh の USAGE に合わせる (label・残り時間は dim、gauge・% は橙)。
+# 追加アカウントが無いか全アカウントが 100% なら何も出力しない (既定で起動)。fzf を Esc で抜けたら非 0
 _claude_pick_account() {
   local base="${XDG_STATE_HOME:-$HOME/.local/state}/claude-accounts"
   local -a names=(default "$base"/*(N/:t)) lines rows
   (( $#names > 1 )) || return 0
   # ai-usage は既定・各アカウントの順に 2 行 (current, weekly) ずつ、取得失敗は "--" の 1 行を出す
   (( $+commands[ai-usage] )) && lines=("${(@f)$(ai-usage claude 2>/dev/null)}")
-  local name a b sep=$'\x1f' i=1 width=0 n_ok=0 ok_name sel
+  local name a b w row sep=$'\x1f' i=1 width=0 n_ok=0 ok_name sel
+  local dim=$'\e[2m' col=$'\e[38;2;255;102;0m' rst=$'\e[0m'
+  local -a f
   for name in $names; do (( $#name > width )) && width=$#name; done
   for name in $names; do
     a=$lines[i] b=$lines[i+1]
     if [[ -z $a || $a == *${sep}-- ]]; then
-      rows+=("${(r:width:)name}  --")
+      rows+=("${(r:width:)name}  ${dim}--${rst}")
       (( i++ ))
       continue
     fi
     (( i += 2 ))
-    rows+=("${(r:width:)name}  ${${${a#*$sep}#$name }//$sep/}  ${${${b#*$sep}#$name }//$sep/}")
     [[ $a$b == *${sep}100%${sep}* ]] && continue
+    row="${(r:width:)name}"
+    for w in $a $b; do
+      f=("${(@ps:$sep:)w}")   # icon label gauge pct remaining
+      row+="  ${dim}${f[2]#$name }${rst} ${col}${f[3]} ${(l:3:)f[4]}${rst} ${dim}${(r:6:)f[5]}${rst}"
+    done
+    rows+=($row)
     (( n_ok++ ))
     ok_name=$name
   done
@@ -360,7 +368,11 @@ _claude_pick_account() {
     print -r -- $ok_name
     return
   fi
-  sel="$(print -rl -- $rows | fzf --height=~10 --reverse --no-info --prompt='account> ')" || return
+  if (( ! $#rows )); then
+    print -u2 "claude: 全アカウントが 100% のため既定で起動する"
+    return
+  fi
+  sel="$(print -rl -- $rows | fzf --ansi --height=~10 --reverse --no-info --prompt='account> ')" || return
   print -r -- ${sel%% *}
 }
 
