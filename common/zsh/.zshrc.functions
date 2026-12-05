@@ -38,7 +38,8 @@ _claude_wants_account_pick() {
 }
 
 # claude-as のアカウントを ai-usage claude の使用量付きで fzf から選び、名前を出力する。
-# current か weekly が 100% のアカウントは候補に出さない。残りが 1 つだけならそれを選ぶ。
+# current か weekly が 100% のアカウントは候補に出さない。候補が使用量を取得できた 1 つだけならそれを選ぶ。
+# 取得失敗 ("--") は token 期限切れが主因で、起動すれば戻るため候補に残して選べるようにする。
 # 色は tmux-agent-sidebar.sh の USAGE に合わせる (label・残り時間は dim、gauge・% は橙)。
 # 追加アカウントが無いか全アカウントが 100% なら何も出力しない (既定で起動)。fzf を Esc で抜けたら非 0
 _claude_pick_account() {
@@ -69,7 +70,7 @@ _claude_pick_account() {
     (( n_ok++ ))
     ok_name=$name
   done
-  if (( n_ok == 1 )); then
+  if (( n_ok == 1 && $#rows == 1 )); then
     print -u2 "claude: 使用量に余裕のある $ok_name で起動する"
     print -r -- $ok_name
     return
