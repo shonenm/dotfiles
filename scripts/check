@@ -13,7 +13,10 @@ while IFS= read -r file; do
   [[ -f "$file" ]] || continue
   case "$file" in
     common/zsh/*|linux/zsh/*|mac/zsh/*|config/*) continue ;;
-    *.sh) shell_files+=("$file") ;;
+    *.sh)
+      case "$(head -n 1 "$file")" in '#!'*zsh*) continue ;; esac
+      shell_files+=("$file")
+      ;;
     scripts/*)
       case "$(head -n 1 "$file")" in '#!'*bash*|'#!'*/sh) shell_files+=("$file") ;; esac
       ;;
