@@ -43,7 +43,12 @@ pub fn write_line(path: &Path, line: &str) {
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    let _ = fs::write(path, format!("{line}\n"));
+    let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
+    if fs::write(&tmp, format!("{line}\n")).is_ok() {
+        let _ = fs::rename(&tmp, path);
+    } else {
+        let _ = fs::remove_file(&tmp);
+    }
 }
 
 pub fn touch(path: &Path) {

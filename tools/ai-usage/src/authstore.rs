@@ -23,6 +23,24 @@ pub fn lock(path: &str) -> Result<fs::File> {
     Ok(f)
 }
 
+/// ノンブロッキングで排他 advisory lock を取る。既に使用中なら Ok(None)。
+pub fn try_lock(path: &str) -> Result<Option<fs::File>> {
+    if let Some(dir) = Path::new(path).parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let f = fs::OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .open(path)
+        .context("opening lock")?;
+    match f.try_lock() {
+        Ok(()) => Ok(Some(f)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(e)) => Err(e).context("try_locking"),
+    }
+}
+
 /// tmp に書き、元ファイルの mode を継承して rename する。
 pub fn write_json(path: &str, d: &Value) -> Result<()> {
     let tmp = format!("{path}.tmp.{}", std::process::id());
@@ -87,6 +105,25 @@ mod tests {
             serde_json::from_str::<Value>(&fs::read_to_string(&path).unwrap()).unwrap()["a"],
             1
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn try_lock_rejects_concurrent_holder() {
+        let dir = std::env::temp_dir().join(format!("ai-usage-trylock-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("refresh.lock");
+        let p = path.to_string_lossy().to_string();
+
+        let first = try_lock(&p).unwrap();
+        assert!(first.is_some());
+        let second = try_lock(&p).unwrap();
+        assert!(second.is_none());
+        drop(first);
+        let third = try_lock(&p).unwrap();
+        assert!(third.is_some());
+
+        drop(third);
         let _ = fs::remove_dir_all(&dir);
     }
 }

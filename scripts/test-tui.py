@@ -168,16 +168,19 @@ class SessionTests(unittest.TestCase):
         outputs = {
             "claude": "C\x1fcurrent\x1fG\x1f46%\x1f3h20m\nC\x1fweekly\x1fG\x1f30%\x1f3d12h\n",
             "codex": "X\x1f--\n",
+            "agy": "A\x1fgemini weekly\x1fG\x1f10%\x1f3d12h\n",
         }
         with patch.object(tui, "ai_usage", side_effect=lambda p: outputs.get(p, "")), patch("sys.stdout", new_callable=io.StringIO) as out:
             tui.usage()
-        claude, codex = "\033[38;2;255;102;0m", "\033[38;2;125;211;252m"
+        claude, codex, agy = "\033[38;2;255;102;0m", "\033[38;2;125;211;252m", "\033[38;2;167;139;250m"
         self.assertEqual(out.getvalue().splitlines(), [
             f"{claude}C\033[0m \033[2mcurrent\033[0m",
             f"  {claude}G 46%\033[0m  \033[2m3h20m\033[0m",
             "  \033[2mweekly\033[0m",
             f"  {claude}G 30%\033[0m  \033[38;5;208m3d12h\033[0m \033[38;5;208m●\033[0m",
             f"{codex}X\033[0m \033[2m--\033[0m",
+            f"{agy}A\033[0m \033[2mgemini weekly\033[0m",
+            f"  {agy}G 10%\033[0m  \033[38;5;203m3d12h\033[0m \033[38;5;203m●\033[0m",
         ])
 
     def test_pace_color_skips_early_window_and_marks_used_up(self):

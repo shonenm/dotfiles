@@ -254,7 +254,7 @@ def command_text(argv, raw=False):
         return "未取得"
 
 
-PROVIDER_COLORS = {"claude": 202, "codex": 117, "gemini": 33, "grok": 79}
+PROVIDER_COLORS = {"claude": 202, "codex": 117, "gemini": 33, "agy": 141, "grok": 79}
 
 
 def usage_rows(provider):
@@ -297,7 +297,7 @@ def metadata(session, block):
     # system/Git・provider・agent は同時に取得。既存 command 内の cache も再利用する。
     with ThreadPoolExecutor(max_workers=16) as pool:
         stats = [pool.submit(command_text, command) for _, command in jobs]
-        usage = [pool.submit(usage_rows, p) for p in ("claude", "codex", "gemini", "cursor", "grok")]
+        usage = [pool.submit(usage_rows, p) for p in ("claude", "codex", "gemini", "agy", "cursor", "grok")]
         agents = [pool.submit(session_agents, s) for s in sessions]
         values = {name: future.result() for (name, _), future in zip(jobs, stats)}
         usage = [row for future in usage for row in future.result()]

@@ -91,12 +91,17 @@ class UnitTests(unittest.TestCase):
     def test_usage_rows_use_provider_color_and_icon(self):
         data = self.snapshot()
         data["usage"] = [{"provider": "claude", "icon": "\U000f06c4", "window": "weekly", "percent": "85%", "reset": "1h"},
+                         {"provider": "agy", "icon": "\U000f0067", "window": "gemini weekly", "percent": "10%", "reset": "6d23h"},
                          {"provider": "codex", "window": "weekly", "percent": "10%", "reset": "1h"}]
         rows = [row for row in tool.metadata_rows(data, 90) if isinstance(row, list)]
         (claude_label, claude_role), (_, claude_usage) = rows[0]
         self.assertTrue(claude_label.startswith("\U000f06c4 Claude · weekly"))
         self.assertEqual((claude_role, claude_usage), ("provider-claude", "warning"))
-        self.assertEqual(rows[1][1][1], "")  # 80% 未満は既定色
+        (agy_label, agy_role), (_, agy_usage) = rows[1]
+        self.assertTrue(agy_label.startswith("\U000f0067 Agy · gemini weekly"))
+        self.assertEqual((agy_role, agy_usage), ("provider-agy", ""))
+        self.assertIn("agy", tool.PROVIDER_COLORS)
+        self.assertEqual(rows[2][1][1], "")  # 80% 未満は既定色
         self.assertEqual(tool.plain("\U000f06c4\x07"), "\U000f06c4")  # Nerd Font は残し制御文字は除く
 
     def test_fresh_cache_draws_without_collecting(self):
