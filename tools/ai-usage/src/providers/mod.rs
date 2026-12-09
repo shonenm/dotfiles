@@ -62,6 +62,10 @@ pub trait Provider {
     fn fail_ttl(&self) -> u64 {
         60
     }
+    /// 取得に数秒以上かかる provider は stale cache を即返却しつつ裏で更新する。
+    fn async_refresh(&self) -> bool {
+        false
+    }
     /// 新規取得。Err は「fail backoff + placeholder」を意味する（bash の touch FAIL + na）。
     fn fetch(&self) -> anyhow::Result<Usage>;
     /// Usage → cache 1 行（bash 互換フォーマット）。

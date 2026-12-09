@@ -134,6 +134,10 @@ impl Provider for Agy {
         tmux_cache_path("agy_usage")
     }
 
+    fn async_refresh(&self) -> bool {
+        true
+    }
+
     fn fetch(&self) -> Result<Usage> {
         let bin = find_agy_binary();
         let out = Command::new(&bin)
