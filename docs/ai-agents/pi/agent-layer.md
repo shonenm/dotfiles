@@ -24,6 +24,7 @@
 | Claude Code | Claude固有skillは `~/.claude/skills`。MCPはClaude専用設定から登録 |
 | Codex | `install.sh` が共有skillを `~/.codex/skills/` へlink。runtime固有設定は `templates/codex-config.toml` |
 | Cursor | `install.sh` が共有skillを `~/.cursor/skills/` へlink。MCPは `~/.cursor/mcp.json` を共有mcp.jsonから生成。d-* は Claude互換読み込み |
+| Antigravity (`agy`) | `common/agy/.gemini/config/skills.json` で `~/.config/agent/skills` をネイティブ参照。MCPは `~/.gemini/config/mcp_config.json` を共有mcp.jsonから生成 |
 
 ## 責任分離
 
@@ -36,6 +37,7 @@
 - pi / Command Code: `common/agent/.config/agent/mcp.json`。piは `~/.pi/agent/mcp.json` から同じ正本へlinkし、標準MCPが読み込む
 - Claude Code: `common/claude/.config/claude/mcp.json`
 - Cursor: 共有mcp.json → `~/.cursor/mcp.json`（`install.sh` が生成。ユーザー追加serverは残す）
+- Antigravity (`agy`): 共有mcp.json → `~/.gemini/config/mcp_config.json`（`install.sh` がstdio/Streamable HTTPのみ変換生成。ユーザー追加serverは残す）
 
 server集合とpermission機構が異なるため、「全runtimeで1ファイル」とはしない。詳細は[MCPレイヤー](mcp-layer.md)を参照。
 

@@ -27,6 +27,7 @@ scripts/test-install-fast-paths.sh
 scripts/test-harness-entrypoints.sh
 scripts/test-codex-config.sh
 scripts/test-cursor-config.sh
+scripts/test-agy-config.sh
 scripts/test-pi-permission-gate.sh
 scripts/test-pi-bash-timeout-cap.sh
 scripts/test-pi-agent-delegation.sh

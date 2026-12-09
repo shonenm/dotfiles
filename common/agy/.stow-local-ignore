@@ -1,0 +1,7 @@
+# Antigravity CLI runtime/generated files - do NOT stow these
+\.gemini/antigravity-cli
+\.gemini/settings\.json
+\.gemini/config/hooks\.json
+\.gemini/config/mcp_config\.json
+\.gemini/config/config\.json
+\.gemini/config/plugins

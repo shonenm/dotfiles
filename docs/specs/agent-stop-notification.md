@@ -2,7 +2,7 @@
 
 > **由来:** **Upstream** tmux・各agent hook API / **Configuration** hook・keybinding / **Custom** agent状態管理・通知・index処理（[区分](../provenance.md#区分)）
 
-Claude Code、pi、Codex、Gemini CLI、Cursor Agent、Command Code、Grok Build の実行状態をtmuxへ集約する現行仕様。
+Claude Code、pi、Codex、Gemini CLI、Antigravity CLI、Cursor Agent、Command Code、Grok Build の実行状態をtmuxへ集約する現行仕様。
 
 ## 状態の正本
 
@@ -11,7 +11,7 @@ Claude Code、pi、Codex、Gemini CLI、Cursor Agent、Command Code、Grok Build
 | option | 内容 |
 | --- | --- |
 | `@agent_status` | `running` / `idle` / `permission` / `complete` / `hang` / `error` |
-| `@agent_provider` | `claude` / `pi` / `codex` / `gemini` / `cursor` / `cmd` / `grok` |
+| `@agent_provider` | `claude` / `pi` / `codex` / `gemini` / `agy` / `cursor` / `cmd` / `grok` |
 | `@agent_state_since` | 現状態へ遷移したUnix時刻 |
 | `@agent_heartbeat` | 最後に実イベントまたは画面変化を観測したUnix時刻 |
 | `@agent_heartbeat_source` | `event`または`screen` |
@@ -27,6 +27,7 @@ Claude Code、pi、Codex、Gemini CLI、Cursor Agent、Command Code、Grok Build
 | pi | `agent_start` | `message_update`、tool execution events（5秒間引き） | `agent_settled` | assistant `stopReason`、`session_shutdown` |
 | Codex | `UserPromptSubmit` | `PreToolUse`、`PostToolUse` | `PermissionRequest`、`Stop` | legacy `notify`はidle fallback |
 | Gemini CLI | `BeforeAgent` | `BeforeTool`、`AfterTool` | `AfterAgent` | `SessionEnd` |
+| Antigravity CLI | `PreInvocation` (`invocationNum == 0`) | `PreInvocation` (`invocationNum > 0`)、`PreToolUse` (`agy-guard.sh`)、`PostToolUse` | `PreToolUse` (`force_ask` 時の `permission`)、`Stop` | `Stop` (`terminationReason == "ERROR"`)。終了時は `hang-scan` の shell 判定で clear |
 | Cursor Agent | `sessionStart`、`beforeSubmitPrompt` | shell/read/edit/thought hooks | `stop`（idle + Slack complete） | `sessionEnd` で clear。`/tmp` は `beforeShellExecution` で deny |
 | Command Code | 最初の`PreToolUse` | `PreToolUse`、`PostToolUse` | `Stop` | prompt開始eventがないためtext-only turnのrunningは取得不可 |
 | Grok Build | `UserPromptSubmit` | `PreToolUse`、`PostToolUse`、`PostToolUseFailure` | `Notification`(permission_prompt)、`Stop` | `StopFailure`、`SessionEnd` |
