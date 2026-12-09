@@ -52,6 +52,7 @@
 
 ### その他
 
+- [Antigravity CLI](ai-agents/antigravity/overview.md)
 - [Codex CLI](ai-agents/codex/overview.md)
 - [Command Code](ai-agents/commandcode/overview.md)
 - [Cursor Agent CLI](ai-agents/cursor/overview.md)

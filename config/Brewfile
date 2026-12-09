@@ -103,4 +103,5 @@ cask "karabiner-elements"
 cask "talon"
 cask "aerospace"
 cask "terminal-browser"
+cask "antigravity-cli"  # agy。自動更新は切られ、更新は brew upgrade --cask antigravity-cli
 cask "font-sketchybar-app-font"

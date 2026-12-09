@@ -165,6 +165,13 @@ TOOL_cursor_check_cmd="cursor-agent"
 TOOL_cursor_method="curl_pipe"
 TOOL_cursor_curl_cmd='curl https://cursor.com/install -fsS | bash'
 
+# Antigravity CLI (agy)。公式 installer は最後に `agy install` を呼び、~/.zshrc と
+# ~/.bashrc へ PATH を追記する。~/.zshrc は stow symlink で、~/.local/bin は .zshenv が
+# PATH 済み。installer は捨て HOME で動かし、検証済み binary だけをコピーする。
+TOOL_antigravity_check_cmd="agy"
+TOOL_antigravity_method="curl_pipe"
+TOOL_antigravity_curl_cmd='_agy_home="$(mktemp -d -t agy-home.XXXXXX)" && curl -fsSL https://antigravity.google/cli/install.sh | HOME="$_agy_home" bash && mkdir -p "$HOME/.local/bin" && cp -f "$_agy_home/.local/bin/agy" "$HOME/.local/bin/agy" && chmod +x "$HOME/.local/bin/agy"; _agy_status=$?; rm -rf "$_agy_home"; (exit "$_agy_status")'
+
 # terminal-browser: Rex / tmux の pane に開くブラウザ。installer は ~/.local/bin に置き rc を書き換えない
 TOOL_terminalbrowser_check_cmd="terminal-browser"
 TOOL_terminalbrowser_method="curl_pipe"
@@ -181,6 +188,8 @@ LINUX_TOOL_ORDER=(
   fzftmux
   # Cursor CLI (headless AI coding agent)
   cursor
+  # Antigravity CLI (agy)
+  antigravity
   # Browser in terminal panes (Rex / tmux)
   terminalbrowser
   # APT-only (skipped on Alpine)
