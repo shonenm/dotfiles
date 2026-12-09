@@ -1,0 +1,24 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "auto",
+  "enableTerminalSandbox": true,
+  "colorScheme": "tokyo night",
+  "editor": "nvim",
+  "permissions": {
+    "deny": [
+      "command(git add -A)",
+      "command(git add --all)",
+      "command(git add .)",
+      "command(git add -u)",
+      "command(git commit -a)",
+      "command(git commit -am)",
+      "command(git worktree add)",
+      "command(pnpm wt provision)"
+    ],
+    "ask": [
+      "command(gh pr merge)",
+      "command(git push --force)",
+      "command(git push -f)"
+    ]
+  }
+}

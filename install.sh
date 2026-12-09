@@ -471,6 +471,114 @@ PY
   mv "$tmp" "$dest"
 }
 
+# Merge template keys into ~/.gemini/antigravity-cli/settings.json.
+# agy writes runtime changes via /config and "Persist to settings.json", so
+# local-only keys (modelProvider, permissions.allow, ...) are preserved.
+# Returns 1 when dest is already current.
+write_agy_settings() {
+  local src="$1" dest="$2" tmp
+  [[ -f "$src" ]] || return 0
+  mkdir -p "$(dirname "$dest")"
+  tmp=$(mktemp "${dest}.XXXXXX")
+  if ! python3 - "$src" "$dest" "$HOME" >"$tmp" <<'PY'
+import json, sys
+from pathlib import Path
+
+src, dest, home = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+managed = json.loads(src.read_text().replace("__HOME__", home))
+
+live = {}
+if dest.exists():
+    try:
+        live = json.loads(dest.read_text())
+    except (OSError, ValueError):
+        live = {}
+
+def merge(base, over):
+    out = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+json.dump(merge(live, managed), sys.stdout, indent=2, ensure_ascii=False)
+sys.stdout.write("\n")
+PY
+  then
+    rm -f "$tmp"
+    return 1
+  fi
+  if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  mv "$tmp" "$dest"
+  chmod 600 "$dest"
+}
+
+# Upsert enabled servers from shared agent mcp.json into ~/.gemini/config/mcp_config.json.
+# Translates to Antigravity's schema (stdio: command/args/env, Streamable HTTP: url/headers)
+# while keeping extra user-managed servers intact. Returns 1 when dest is already current.
+write_agy_mcp() {
+  local src="$1" dest="$2" tmp
+  [[ -f "$src" ]] || return 0
+  mkdir -p "$(dirname "$dest")"
+  tmp=$(mktemp "${dest}.XXXXXX")
+  if ! python3 - "$src" "$dest" "$HOME" >"$tmp" <<'PY'
+import json, sys
+from pathlib import Path
+
+src, dest, home = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+servers = json.loads(src.read_text()).get("mcpServers", {})
+
+def resolve(value):
+    if isinstance(value, str):
+        return value.replace("${HOME}", home)
+    if isinstance(value, list):
+        return [resolve(item) for item in value]
+    if isinstance(value, dict):
+        return {key: resolve(item) for key, item in value.items()}
+    return value
+
+from_src = {}
+for name, cfg in servers.items():
+    if cfg.get("enabled", True) is False:
+        continue
+    if cfg.get("type") == "sse":
+        continue
+    if "url" in cfg:
+        entry = {k: v for k, v in cfg.items() if k in ("url", "headers")}
+    elif "command" in cfg:
+        entry = {k: v for k, v in cfg.items() if k in ("command", "args", "env")}
+    else:
+        continue
+    from_src[name] = resolve(entry)
+
+existing = {}
+if dest.exists():
+    try:
+        existing = json.loads(dest.read_text()).get("mcpServers") or {}
+    except (OSError, ValueError):
+        existing = {}
+
+merged = dict(existing)
+merged.update(from_src)
+json.dump({"mcpServers": merged}, sys.stdout, indent=2, ensure_ascii=False)
+sys.stdout.write("\n")
+PY
+  then
+    rm -f "$tmp"
+    return 1
+  fi
+  if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  mv "$tmp" "$dest"
+}
+
 # Clean up orphaned (non-symlink) files left behind in stow-managed directories.
 # stow --adopt only handles files present in the stow package. Files that exist
 # only in the target directory are ignored, causing stale configs to persist.
@@ -950,6 +1058,32 @@ for name, config in servers.items():
       log_success "  Generated ~/.gemini/settings.json"
     else
       log_success "  ~/.gemini/settings.json already current"
+    fi
+  fi
+
+  # Antigravity CLI (agy)
+  if [[ -f "$templates_dir/agy-settings.json" ]]; then
+    if write_agy_settings "$templates_dir/agy-settings.json" "$HOME/.gemini/antigravity-cli/settings.json"; then
+      log_success "  Merged ~/.gemini/antigravity-cli/settings.json"
+    else
+      log_success "  ~/.gemini/antigravity-cli/settings.json already current"
+    fi
+  fi
+
+  if [[ -f "$templates_dir/agy-hooks.json" ]]; then
+    if render_home_template "$templates_dir/agy-hooks.json" "$HOME/.gemini/config/hooks.json"; then
+      log_success "  Generated ~/.gemini/config/hooks.json"
+    else
+      log_success "  ~/.gemini/config/hooks.json already current"
+    fi
+  fi
+
+  local agy_mcp_src="$DOTFILES_DIR/common/agent/.config/agent/mcp.json"
+  if [[ -f "$agy_mcp_src" ]]; then
+    if write_agy_mcp "$agy_mcp_src" "$HOME/.gemini/config/mcp_config.json"; then
+      log_success "  Generated ~/.gemini/config/mcp_config.json"
+    else
+      log_success "  ~/.gemini/config/mcp_config.json already current"
     fi
   fi
 

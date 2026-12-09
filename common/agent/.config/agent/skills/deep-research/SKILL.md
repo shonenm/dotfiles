@@ -11,6 +11,7 @@ Conduct thorough, multi-source web investigations with the current runtime's nat
 
 - **Pi:** `web_search` → `web_cache_lookup` → `web_fetch` → `web_cache_write` → `web_citation_add`.
 - **Codex:** use native web search, open the primary sources it finds, and return their URLs.
+- **Antigravity (`agy`):** use built-in `search_web`, verify primary sources directly, and cite their URLs.
 - If Pi `web_search` is unavailable, delegate only the search to Codex with:
 
 ```sh

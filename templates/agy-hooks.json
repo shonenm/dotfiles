@@ -1,0 +1,51 @@
+{
+  "dotfiles-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.gemini/config/hooks/agy-guard.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "dotfiles-notify": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "__HOME__/.gemini/config/hooks/agy-notify.sh",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "__HOME__/.gemini/config/hooks/agy-notify.sh",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.gemini/config/hooks/agy-notify.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "__HOME__/.gemini/config/hooks/agy-notify.sh",
+        "timeout": 5
+      }
+    ]
+  }
+}

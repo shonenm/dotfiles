@@ -4,7 +4,7 @@
 #        ai-notify.sh --setup <tool>       # Cache webhook and send setup notification
 #        ai-notify.sh --refresh-cache      # Refresh all webhook caches (no notification)
 #        ai-notify.sh --clear-cache        # Clear all cached webhooks
-# tool: claude | codex | gemini | cursor | cmd
+# tool: claude | codex | gemini | agy | cursor | cmd
 # event: stop | complete | permission | idle | error
 
 set -euo pipefail
@@ -33,6 +33,7 @@ get_op_path() {
     claude) echo "op://Personal/Claude Webhook/password" ;;
     codex)  echo "op://Personal/Codex Webhook/password" ;;
     gemini) echo "op://Personal/Gemini Webhook/password" ;;
+    agy)    echo "op://Personal/Antigravity Webhook/password" ;;
     cursor) echo "op://Personal/Cursor Webhook/password" ;;
     cmd)    echo "op://Personal/Command Code Webhook/password" ;;
     *)      return 1 ;;
@@ -133,7 +134,7 @@ refresh_cache() {
 
   mkdir -p "$CACHE_DIR"
 
-  for tool in claude codex gemini cursor cmd; do
+  for tool in claude codex gemini agy cursor cmd; do
     local op_path
     op_path=$(get_op_path "$tool") || continue
 
@@ -245,19 +246,23 @@ get_webhook() {
     return
   fi
 
-  # 1Password CLIがなければ空を返す
-  if ! command -v op &> /dev/null; then
-    return
+  # 1Password CLIがあれば取得してキャッシュ
+  if command -v op &> /dev/null; then
+    local op_path
+    if op_path=$(get_op_path "$tool"); then
+      local webhook
+      if webhook=$(op read "$op_path" 2>/dev/null) && [[ -n "$webhook" ]]; then
+        write_private_file "$cache_file" "$webhook"
+        echo "$webhook"
+        return
+      fi
+    fi
   fi
 
-  # 1Passwordから取得してキャッシュ
-  local op_path
-  op_path=$(get_op_path "$tool") || return
-
-  local webhook
-  webhook=$(op read "$op_path" 2>/dev/null) || return
-  [[ -n "$webhook" ]] && write_private_file "$cache_file" "$webhook"
-  echo "$webhook"
+  # agy 固有 webhook 未登録時は gemini へフォールバック
+  if [[ "$tool" == "agy" ]]; then
+    get_webhook gemini
+  fi
 }
 
 # 2. 非同期実行のためにサブシェル化
