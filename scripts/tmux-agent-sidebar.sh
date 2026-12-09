@@ -181,12 +181,13 @@ usage_section() {
   local TO; TO="$(command -v timeout || command -v gtimeout || true)"
   {
     local sc out col icon label gauge pct rem
-    for sc in claude codex gemini cursor grok; do
-      # AI ごとの色分け: claude=橙 codex=水色 gemini=青 cursor=白 grok=ティール
+    for sc in claude codex gemini agy cursor grok; do
+      # AI ごとの色分け: claude=橙 codex=水色 gemini=青 agy=紫 cursor=白 grok=ティール
       case "$sc" in
         claude) col=$'\033[38;2;255;102;0m' ;;
         codex)  col=$'\033[38;2;125;211;252m' ;;
         gemini) col=$'\033[38;2;66;133;244m' ;;
+        agy)    col=$'\033[38;2;167;139;250m' ;;
         cursor) col=$'\033[38;2;255;255;255m' ;;
         grok)   col=$'\033[38;2;94;234;212m' ;;
         *)      col="" ;;

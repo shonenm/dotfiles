@@ -47,14 +47,16 @@ Gemini CLI の `~/.gemini/settings.json` との干渉を避けるため、`agy` 
   - **Hard deny**: literal `/tmp` アクセス、`git add -A`/`--all`/`-u`/`.`、`git commit -a`、`git worktree add`、`pnpm wt provision`、シークレットファイル（`.env*`・`*.pem`/`*.key`・SSH 鍵・`ai-notify`・`secrets.*` 等）の読取/編集、`.git/`・`node_modules/` 等への直接書込。
   - **Outward force_ask**: `gh pr merge`、`git push --force`/`-f`/`--force-with-lease`、既定ブランチへの直接 `git push`（キャッシュ済み許可を無視して確認し、`ai-notify.sh agy permission` を発火する）。
 
-### tmux 状態連携・通知
+### tmux 状態連携・通知・使用量表示
 
 `common/agy/.gemini/config/hooks/agy-notify.sh` が `agy` のライフサイクルを `tmux-claude-pane.sh` / `ai-notify.sh`（provider: `agy`）へ橋渡しし、stdout には常に `{}` を返す。詳細は [AI agent状態管理](../../specs/agent-stop-notification.md) を参照。
 
 - Slack 通知は 1Password の `op://Personal/Antigravity Webhook/password` を参照し、未登録時は `gemini` webhook へフォールバックする。
+- クォータ使用量は `tools/ai-usage`（`ai-usage agy`、`agy usage --json` を 5 分キャッシュ）で取得し、tmux サイドバー (`prefix A`)・Rex Metadata (`prefix A`)・TUIOS (`tui usage`) に表示する。
 
 ## 検証
 
 ```bash
 scripts/test-agy-config.sh
+cargo test --manifest-path tools/Cargo.toml -p ai-usage
 ```

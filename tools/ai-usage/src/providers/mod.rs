@@ -1,6 +1,7 @@
 // Provider 抽象 — 各プロバイダ共通の「token → fetch → parse → 2 window」の型。
 // 各 provider は cache 行の serialize/deserialize を bash 互換で実装する。
 
+pub mod agy;
 pub mod claude;
 pub mod codex;
 pub mod cursor;
@@ -41,6 +42,8 @@ pub struct Usage {
     /// 2 番目が None の window は API 側に存在しないので行を出さない
     /// (plan によって window 構成が変わる codex 用)。
     pub labels: Option<(String, Option<String>)>,
+    /// 3 番目以降の追加 window（複数クォータグループを持つ agy 用）。
+    pub extra: Vec<(String, i64, Reset)>,
 }
 
 /// 0-100 にクランプ（bash の max(0,min(100,...)) 相当）。

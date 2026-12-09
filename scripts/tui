@@ -273,7 +273,7 @@ def gpu_percent():
     return None
 
 
-USAGE_COLORS = {"claude": (255, 102, 0), "codex": (125, 211, 252), "gemini": (66, 133, 244), "cursor": (255, 255, 255), "grok": (94, 234, 212)}
+USAGE_COLORS = {"claude": (255, 102, 0), "codex": (125, 211, 252), "gemini": (66, 133, 244), "agy": (167, 139, 250), "cursor": (255, 255, 255), "grok": (94, 234, 212)}
 USAGE_WINDOWS = {"current": 18000, "weekly": 604800, "monthly": 2592000, "cursor": 2592000, "other": 2592000}
 
 

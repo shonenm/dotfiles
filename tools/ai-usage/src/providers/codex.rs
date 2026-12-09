@@ -261,6 +261,7 @@ impl Provider for Codex {
             b_pct,
             b_reset: unix(4),
             labels: Some((la, lb)),
+            ..Usage::default()
         })
     }
 }
@@ -315,6 +316,7 @@ fn parse_usage(v: &Value) -> Option<Usage> {
         b_pct: pct(b),
         b_reset: reset(b),
         labels: Some((window_label(a.0), b.map(|(s, _)| window_label(*s)))),
+        ..Usage::default()
     })
 }
 
@@ -393,6 +395,7 @@ mod tests {
             b_pct: 70,
             b_reset: Reset::Unix(2000),
             labels: Some(("current".into(), Some("weekly".into()))),
+            ..Usage::default()
         };
         let line = c.to_cache(&u);
         assert_eq!(line, "v3|30|70|1000|2000|current|weekly");
