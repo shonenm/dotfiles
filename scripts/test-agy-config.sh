@@ -24,6 +24,10 @@ for rule in ("command(git add -A)", "command(git commit -a)", "command(git workt
 for rule in ("command(gh pr merge)", "command(git push --force)"):
     assert rule in settings["permissions"]["ask"], rule
 
+keybindings = json.loads((root / "templates/agy-keybindings.json").read_text())
+assert keybindings["subagent.approve_fast"] == ["ctrl+1"]
+assert keybindings["subagent.jump_to_waiting"] == ["ctrl+2"]
+
 hooks = json.loads((root / "templates/agy-hooks.json").read_text())
 guard = hooks["dotfiles-guard"]
 assert isinstance(guard["PreToolUse"], list) and guard["PreToolUse"][0]["matcher"]
@@ -177,6 +181,20 @@ if write_agy_settings "$root/templates/agy-settings.json" "$HOME/.gemini/antigra
   exit 1
 fi
 
+printf '{"cli.clear_screen":["ctrl+shift+l"]}\n' > "$HOME/.gemini/antigravity-cli/keybindings.json"
+write_agy_settings "$root/templates/agy-keybindings.json" "$HOME/.gemini/antigravity-cli/keybindings.json"
+python3 - "$HOME/.gemini/antigravity-cli/keybindings.json" <<'PY'
+import json, sys
+data = json.loads(open(sys.argv[1]).read())
+assert data["cli.clear_screen"] == ["ctrl+shift+l"]
+assert data["subagent.approve_fast"] == ["ctrl+1"]
+assert data["subagent.jump_to_waiting"] == ["ctrl+2"]
+PY
+if write_agy_settings "$root/templates/agy-keybindings.json" "$HOME/.gemini/antigravity-cli/keybindings.json"; then
+  echo "unchanged agy keybindings.json was rewritten" >&2
+  exit 1
+fi
+
 mkdir -p "$tmp/mcp" "$HOME/.gemini/config"
 cat > "$tmp/mcp/agent.json" <<'EOF'
 {
@@ -247,5 +265,24 @@ stow --dir="$root/common" --target="$HOME" --no-folding agy
 [[ -L "$HOME/.gemini/config/hooks/agy-guard.sh" ]]
 [[ -f "$HOME/.gemini/settings.json" && ! -L "$HOME/.gemini/settings.json" ]]
 
-bash -n "$root/install.sh"
+# Verify ai-notify.sh hook path never invokes 1Password CLI (op) when webhook cache is missing.
+op_stub_bin="$tmp/op-stub-bin"
+op_called="$tmp/op-called"
+mkdir -p "$op_stub_bin" "$tmp/empty-data"
+cat > "$op_stub_bin/op" <<EOF
+#!/usr/bin/env bash
+echo "\$*" >> "$op_called"
+exit 1
+EOF
+chmod +x "$op_stub_bin/op"
+printf '{"cwd":"%s"}\n' "$repo" | \
+  PATH="$op_stub_bin:$PATH" HOME="$tmp/home" XDG_DATA_HOME="$tmp/empty-data" DOTFILES_SHARED_DIR="$tmp/empty-shared" \
+  "$root/scripts/ai-notify.sh" agy complete
+sleep 0.3
+if [[ -e "$op_called" ]]; then
+  echo "ai-notify.sh invoked op from background hook: $(cat "$op_called")" >&2
+  exit 1
+fi
+
+bash -n "$root/install.sh" "$root/scripts/ai-notify.sh"
 echo "agy config tests: OK"

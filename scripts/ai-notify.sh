@@ -235,7 +235,9 @@ update_sketchybar_status() {
   fi
 }
 
-# Webhook URL取得関数（キャッシュ優先、なければ1Passwordから取得してキャッシュ）
+# Webhook URL取得関数（キャッシュ専用。1Password からの取得は --setup / --refresh-cache のみ）
+# バックグラウンド hook から op read を呼ぶと、未設定/未サインイン環境で /dev/tty へ
+# 対話プロンプトを直接出力し、実行中の TUI (agy/claude 等) の画面破壊と入力奪取を起こすため呼ばない。
 get_webhook() {
   local tool="$1"
   local cache_file="${CACHE_DIR}/${tool}_webhook"
@@ -246,20 +248,7 @@ get_webhook() {
     return
   fi
 
-  # 1Password CLIがあれば取得してキャッシュ
-  if command -v op &> /dev/null; then
-    local op_path
-    if op_path=$(get_op_path "$tool"); then
-      local webhook
-      if webhook=$(op read "$op_path" 2>/dev/null) && [[ -n "$webhook" ]]; then
-        write_private_file "$cache_file" "$webhook"
-        echo "$webhook"
-        return
-      fi
-    fi
-  fi
-
-  # agy 固有 webhook 未登録時は gemini へフォールバック
+  # agy 固有 webhook 未キャッシュ時は gemini へフォールバック
   if [[ "$tool" == "agy" ]]; then
     get_webhook gemini
   fi
@@ -369,7 +358,7 @@ get_webhook() {
   curl -s --connect-timeout 2 --max-time 5 -X POST "$WEBHOOK" \
     -H "Content-Type: application/json" \
     -d "$PAYLOAD" >/dev/null
-) &>/dev/null & # バックグラウンドで実行
+) </dev/null >/dev/null 2>&1 & # バックグラウンドで実行
 
 disown
 exit 0

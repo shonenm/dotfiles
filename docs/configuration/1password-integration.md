@@ -91,21 +91,20 @@ Git config updated: Your Name <your@email.com>
 
 ## Webhook連携
 
-AI CLI（Claude/Codex/Gemini/Cursor）のSlack通知用Webhook URLを1Passwordで管理。
+AI CLI（Claude/Codex/Gemini/Antigravity/Cursor/Command Code）のSlack通知用Webhook URLを1Passwordで管理。
 
 ### キャッシュの仕組み
 
 ```
 1Password
-    ↓ op read (初回のみ)
+    ↓ op read (--setup / --refresh-cache / install.sh 実行時のみ)
 ~/.local/share/ai-notify/<tool>_webhook (キャッシュ)
     ↓ 読み込み
-ai-notify.sh → Slack通知
+ai-notify.sh <tool> <event> → Slack通知
 ```
 
-- 初回: 1Passwordから取得してキャッシュ
-- 2回目以降: キャッシュから読み込み（高速）
-- キャッシュ更新: `ai-notify.sh --refresh-cache`
+- 初期取得・更新: `install.sh`、`ai-notify.sh --setup <tool>`、または `ai-notify.sh --refresh-cache` で 1Password から取得してキャッシュ
+- 通知実行時（hook）: キャッシュのみを参照し、1Password CLI (`op`) を呼ばない（未サインイン環境でバックグラウンド hook が `/dev/tty` に対話プロンプトを出すのを防ぐため）
 
 ### コマンド
 
