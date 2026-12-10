@@ -72,7 +72,21 @@ class UnitTests(unittest.TestCase):
         with patch.object(tool, "command_text", return_value="icon\x1fweekly\x1fgauge\x1f0%\x1f2d"):
             self.assertEqual(tool.usage_rows("claude")[0]["percent"], "0%")
         with patch.object(tool, "command_text", return_value="icon\x1f--"):
-            self.assertEqual(tool.usage_rows("claude")[0]["percent"], "未取得")
+            row = tool.usage_rows("claude")[0]
+            self.assertEqual((row["icon"], row["percent"]), ("icon", "未取得"))
+        with patch.object(tool, "command_text", return_value="取得失敗"):
+            row = tool.usage_rows("agy")[0]
+            self.assertEqual((row["icon"], row["percent"]), ("", "未取得"))
+
+    def test_rex_binary_falls_back_to_local_bin(self):
+        with tempfile.TemporaryDirectory() as home:
+            local_rex = Path(home) / ".local/bin/rex"
+            local_rex.parent.mkdir(parents=True)
+            local_rex.write_text("#!/bin/sh\n")
+            local_rex.chmod(0o755)
+            with patch.object(tool.shutil, "which", return_value=None), \
+                 patch.object(tool.Path, "home", return_value=Path(home)):
+                self.assertEqual(tool.rex_binary(), str(local_rex))
 
     def test_panel_narrow_layout_details_and_bar(self):
         data = self.snapshot()
@@ -130,6 +144,16 @@ class UnitTests(unittest.TestCase):
             tool.screen(screen, "metadata", "s", "b")
         self.assertEqual(draw.call_args.args[1], data)
         self.assertEqual(draw.call_args.args[3], 'offline')
+
+    def test_metadata_cli_renders_segmented_rows(self):
+        with patch.object(tool.sys, "argv", ["rex-tools", "metadata", "--session", "s", "--block", "b"]), \
+             patch.dict(os.environ, {"REX_SERVER": ""}), \
+             patch.object(tool, "metadata", return_value=self.snapshot()), \
+             patch("builtins.print") as mock_print:
+            tool.main()
+        output = "\n".join(call.args[0] for call in mock_print.call_args_list)
+        self.assertIn("Claude · weekly", output)
+        self.assertIn("[----------] 0%", output)
 
     def test_dev_action_dispatches_without_prefix_menu(self):
         with patch.object(tool.sys, "argv", ["rex-tools", "view", "dev", "--session", "s", "--block", "b"]), \

@@ -44,8 +44,14 @@ def run(argv, timeout=10, **kwargs):
 def rex_binary():
     binary = shutil.which("rex")
     if not binary:
-        binary = str(Path.home() / "Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")
-    if not os.access(binary, os.X_OK):
+        for candidate in (
+            Path.home() / ".local/bin/rex",
+            Path.home() / "Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
+        ):
+            if os.access(candidate, os.X_OK):
+                binary = str(candidate)
+                break
+    if not binary or not os.access(binary, os.X_OK):
         raise RuntimeError("Rex CLI が見つかりません。Rex の terminal 内で実行してください")
     return binary
 
@@ -96,9 +102,9 @@ def origin(session, block):
 
 
 def with_tools(command):
-    # Rex は command を login sh で起動するため、対話 zsh が PATH に足す mise の shims が無い。
-    # mise だけで入れたツール (lazygit / nvim / fzf など) が見つからず pane が即閉じるので足す。
-    return ["sh", "-c", 'PATH="$HOME/.local/share/mise/shims:$PATH" exec "$@"', "sh", *command]
+    # Rex は command を login sh で起動するため、対話 zsh が PATH に足す ~/.local/bin・
+    # ~/.pixi/bin・mise の shims が無い。ツールが見つからず pane が即閉じるのを防ぐ。
+    return ["sh", "-c", 'PATH="$HOME/.local/bin:$HOME/.pixi/bin:$HOME/.local/share/mise/shims:$PATH" exec "$@"', "sh", *command]
 
 
 def client_action(client, name, args):
@@ -262,6 +268,8 @@ def usage_rows(provider):
     output = command_text([binary, provider], raw=True)
     rows, icon = [], ""
     for line in output.splitlines():
+        if "\x1f" not in line:
+            continue
         fields = line.split("\x1f")
         icon = icon or plain(fields[0])  # 取得失敗の "ICON\x1f--" 行にも icon はある
         if len(fields) >= 5:
@@ -541,7 +549,8 @@ def main():
     if args.command == "metadata":
         data = metadata(args.session, args.block)
         print(data["session"] + " · " + data["cwd"])
-        print("\n".join(text for text, _ in metadata_rows(data, 100, details=True)))
+        print("\n".join("".join(text for text, _ in row) if isinstance(row, list) else row[0]
+                        for row in metadata_rows(data, 100, details=True)))
     elif args.kind == "project":
         project(args.client)
     elif args.kind == "layout":

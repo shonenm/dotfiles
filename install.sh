@@ -471,9 +471,9 @@ PY
   mv "$tmp" "$dest"
 }
 
-# Merge template keys into ~/.gemini/antigravity-cli/settings.json.
-# agy writes runtime changes via /config and "Persist to settings.json", so
-# local-only keys (modelProvider, permissions.allow, ...) are preserved.
+# Merge template keys into ~/.gemini/antigravity-cli/{settings,keybindings}.json.
+# agy writes runtime changes via /config, "Persist to settings.json", and /keybindings,
+# so local-only keys (modelProvider, permissions.allow, custom keybindings, ...) are preserved.
 # Returns 1 when dest is already current.
 write_agy_settings() {
   local src="$1" dest="$2" tmp
@@ -1070,6 +1070,14 @@ for name, config in servers.items():
     fi
   fi
 
+  if [[ -f "$templates_dir/agy-keybindings.json" ]]; then
+    if write_agy_settings "$templates_dir/agy-keybindings.json" "$HOME/.gemini/antigravity-cli/keybindings.json"; then
+      log_success "  Merged ~/.gemini/antigravity-cli/keybindings.json"
+    else
+      log_success "  ~/.gemini/antigravity-cli/keybindings.json already current"
+    fi
+  fi
+
   if [[ -f "$templates_dir/agy-hooks.json" ]]; then
     if render_home_template "$templates_dir/agy-hooks.json" "$HOME/.gemini/config/hooks.json"; then
       log_success "  Generated ~/.gemini/config/hooks.json"
@@ -1208,7 +1216,7 @@ for name, config in servers.items():
       log_success "  Secret-derived caches already current"
     else
       log_info "  Caching webhooks..."
-      for tool in claude codex gemini cursor cmd; do
+      for tool in claude codex gemini agy cursor cmd; do
         if "$DOTFILES_DIR/scripts/ai-notify.sh" --setup "$tool" 2>/dev/null; then
           log_success "    ✓ $tool webhook cached and notified"
         else

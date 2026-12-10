@@ -13,9 +13,10 @@ local COMMANDS = {
 }
 -- rex-tools の画面。popup 内で動くため、host の dotfiles のものを使う。
 local VIEWS = { prefix = true, metadata = true, project = true, layout = true, swap = true }
--- Rex は command を login sh で起動し、対話 zsh が PATH に足す mise の shims が無い。
--- mise だけで入れたツール (lazygit / nvim / fzf など) が見つからず pane が即閉じるため足す。
-local SHIMS = 'PATH="$HOME/.local/share/mise/shims:$PATH" '
+-- Rex は command を login sh で起動し、対話 zsh が PATH に足す mise の shims や
+-- Linux の ~/.local/bin (rex / ai-usage)・~/.pixi/bin が無い。
+-- ツールが見つからず失敗したり pane が即閉じたりするのを防ぐため先頭に足す。
+local SHIMS = 'PATH="$HOME/.local/bin:$HOME/.pixi/bin:$HOME/.local/share/mise/shims:$PATH" '
 
 local function bounds(kind)
   local size = SIZES[kind] or { .8, .8 }
