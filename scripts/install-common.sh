@@ -27,7 +27,13 @@ install_compiled_tools() {
   mkdir -p "$HOME/.local/bin"
 
   # --- Rust ---
+  local cargo_bin=""
   if command_exists cargo; then
+    cargo_bin="cargo"
+  elif [[ -x "$HOME/.cargo/bin/cargo" ]]; then
+    cargo_bin="$HOME/.cargo/bin/cargo"
+  fi
+  if [[ -n "$cargo_bin" ]]; then
     local rust_rebuild=false b
     for b in ai-usage wt pomodoro; do
       if target_needs_rebuild "$HOME/.local/bin/$b" \
@@ -41,7 +47,7 @@ install_compiled_tools() {
       log_success "rust tools already up to date"
     else
       log_info "Building rust tools (ai-usage / wt / pomodoro)..."
-      if cargo build --release --manifest-path "$DOTFILES_DIR/tools/Cargo.toml"; then
+      if "$cargo_bin" build --release --manifest-path "$DOTFILES_DIR/tools/Cargo.toml"; then
         for b in ai-usage wt pomodoro; do
           install "$DOTFILES_DIR/tools/target/release/$b" "$HOME/.local/bin/"
         done

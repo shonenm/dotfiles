@@ -52,7 +52,7 @@ eq(layer.args.window_id, "w", "window")
 eq(layer.args.bounds[3], .8, "width")
 local options = layer.args.layout.block.options
 eq(options.cwd, "/tmp/a b", "cwd")
-eq(options.command[3], 'PATH="$HOME/.local/share/mise/shims:$PATH" exec "$@"', "shims")
+eq(options.command[3], 'PATH="$HOME/.local/bin:$HOME/.pixi/bin:$HOME/.local/share/mise/shims:$PATH" exec "$@"', "shims")
 eq(options.command[5], "lazygit", "command")
 eq(layer.args.layout.block.label, "dotfiles-popup/git/a", "label")
 
