@@ -27,7 +27,7 @@ assert(statusline.includes('` THINK ${pi.getThinkingLevel()} `'));
 for (const command of ["git add -A", "git add .", "git add --all", "git add -u src", "git commit -am msg", "git commit -a -m msg", "git commit --all", "cd x && git add ."]) {
   assert(getHardDenyReason(command), `should deny: ${command}`);
 }
-for (const command of ["git add src/a.ts", "git add -p", "git add ./src", "git add .gitignore", "git commit -m 'add -a flag'", "git commit --amend --no-edit"]) {
+for (const command of ["git add src/a.ts", "git worktree add ../wt -b feat", "pnpm wt provision", "git add -p", "git add ./src", "git add .gitignore", "git commit -m 'add -a flag'", "git commit --amend --no-edit"]) {
   assert.equal(getHardDenyReason(command), undefined, `should allow: ${command}`);
 }
 
