@@ -15,20 +15,9 @@ const execFileAsync = promisify(execFile);
 // Defense-in-depth only. This is a denylist and is inherently bypassable
 // (e.g. `rm -r -f`, base64-encoded commands, obscure flag spellings); it is not
 // a security boundary. It catches obvious footguns while keeping
-// HARD_DENY_PATTERNS unconditional. Capacity creation must originate outside the agent,
-// so these commands do not
-// offer the confirmation escape hatch used by the general denylist.
+// HARD_DENY_PATTERNS unconditional, without the confirmation escape hatch used by
+// the general denylist.
 const HARD_DENY_PATTERNS = [
-  {
-    pattern:
-      /(?:^|[;&|]\s*)(?:sudo\s+)?(?:\S*\/)?git\b(?:(?:\s+-C\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+))*)\s+worktree\s+add\b/i,
-    reason: "Agents may not create worktrees; use the session working tree or an explicitly selected existing worktree",
-  },
-  {
-    pattern:
-      /(?:^|[;&|]\s*)(?:sudo\s+)?(?:corepack\s+)?(?:\S*\/)?pnpm\b(?:\s+(?:(?:-C|--dir|--filter)\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)|(?:--dir|--filter)=(?:"[^"]*"|'[^']*'|[^\s;&|]+)|-w|--workspace-root|--silent))*\s+(?:run\s+)?wt\s+(?:--\s+)?provision\b/i,
-    reason: "Agents may not add pooled worktree capacity; run pnpm wt provision manually if required",
-  },
   {
     pattern: /\bgit\s+add\s+(?:[^;&|\n]*\s)?(?:-A|--all|-u|--update|-[a-zA-Z]*[Au][a-zA-Z]*|\.)(?=\s|$|[;&|])/,
     reason: "Catch-all staging is not allowed; stage only task-owned paths or hunks",
