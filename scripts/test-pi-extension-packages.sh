@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-pi_package="$(npm root -g)/@earendil-works/pi-coding-agent"
+pi_package=$("$root/scripts/pi-package-dir.sh")
+pi_ai_package=$("$root/scripts/pi-package-dir.sh" @earendil-works/pi-ai)
 agent_home="$HOME"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -9,12 +10,12 @@ mkdir -p "$tmp/home" "$tmp/agent/extensions" "$tmp/agent/sessions" "$tmp/project
 cp "$root/common/pi/.pi/agent/extensions/pi-better-openai.json" "$tmp/agent/extensions/"
 cp "$root/common/pi/.pi/agent/hermes-memory-config.json" "$tmp/agent/"
 HOME="$tmp/home" PI_CODING_AGENT_DIR="$tmp/agent" PI_VCC_CONFIG_PATH="$tmp/vcc.json" \
-node --input-type=module - "$root" "$pi_package" "$agent_home" "$tmp" <<'JS'
+node --input-type=module - "$root" "$pi_package" "$agent_home" "$tmp" "$pi_ai_package" <<'JS'
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-const [root, piPackage, agentHome, tmp] = process.argv.slice(2);
+const [root, piPackage, agentHome, tmp, piAiPackage] = process.argv.slice(2);
 const host = (path) => import(pathToFileURL(join(piPackage, path)).href);
 const { loadExtensions } = await host("dist/core/extensions/loader.js");
 const { SessionManager } = await host("dist/core/session-manager.js");
@@ -22,7 +23,7 @@ const { ExtensionRunner } = await host("dist/core/extensions/runner.js");
 const { KeybindingsManager } = await host("dist/core/keybindings.js");
 const { DefaultResourceLoader } = await host("dist/core/resource-loader.js");
 const { builtInExtensions } = await host("dist/extensions/index.js");
-const { getModels } = await host("node_modules/@earendil-works/pi-ai/dist/compat.js");
+const { getModels } = await import(pathToFileURL(join(piAiPackage, "dist/compat.js")).href);
 const memoryRoot = join(agentHome, ".pi/agent/git/github.com/chandra447/pi-hermes-memory");
 const agentRoot = join(agentHome, ".pi/agent/git/github.com/meirm/pi-agent-extensions");
 const extRoot = join(agentHome, ".pi/agent/git/github.com/tomsej/pi-ext");

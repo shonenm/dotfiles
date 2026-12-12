@@ -116,10 +116,48 @@ install_npm_packages() {
     installed="${installed}${installed:+$'\n'}${pkg}"
   done < <(read_package_list "$npm_file")
 
+}
+
+# 公式 installer は推移的依存を lockfile で固定して ~/.pi/agent/install に入れ、
+# `pi update` で本体を更新する。npm global は推移的依存を固定しないため使わない。
+install_pi() {
+  local agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+  remove_npm_global_pi
+  if [[ -f "$agent_dir/install/managed-install.json" ]]; then
+    if [[ "$UPDATE_INSTALL" == "true" ]]; then
+      log_info "Updating pi..."
+      "$agent_dir/bin/pi" update
+    else
+      log_success "pi already installed"
+    fi
+  else
+    log_info "Installing pi..."
+    # stdout が端末だと installer は最後に pi を起動するか尋ね、既定の Y で install を止める。
+    (set -o pipefail; curl -fsSL https://pi.dev/install.sh | sh | cat) || return 1
+    if [[ ! -f "$agent_dir/install/managed-install.json" ]]; then
+      log_error "pi installer finished without installing pi"
+      return 1
+    fi
+  fi
+
   # pi-tui 0.84.1でも、tmux focus zoomでpaneが1列/1行になると描画例外でPiが終了する。
-  # npm更新のたびに再現可能なlocal patchを適用する。
+  # 本体の更新のたびに再現可能なlocal patchを適用する。
   "$DOTFILES_DIR/scripts/patch-pi-tui.sh"
-  "$DOTFILES_DIR/scripts/patch-pi-cursor-agent.sh" || true
+}
+
+# installer が移行するのは今の npm prefix の pi だけで、mise の別の Node に残る npm global の
+# pi は shim として PATH に残り、installer を止める。すべての Node から消す。
+remove_npm_global_pi() {
+  local node_dir
+  for node_dir in "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"/installs/node/*/; do
+    [[ -L "${node_dir%/}" ]] && continue
+    [[ -d "$node_dir/lib/node_modules/@earendil-works/pi-coding-agent" ]] || continue
+    log_info "Removing npm-global pi from $node_dir..."
+    PATH="$node_dir/bin:$PATH" npm uninstall -g @earendil-works/pi-coding-agent || return 1
+  done
+  if command_exists mise; then
+    mise reshim
+  fi
 }
 
 # ネイティブ版は ~/.local/bin/claude の 1 箇所に入り自動更新される。

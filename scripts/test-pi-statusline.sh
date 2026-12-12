@@ -2,13 +2,13 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-pi_package="$(npm root -g)/@earendil-works/pi-coding-agent"
+pi_package=$("$root/scripts/pi-package-dir.sh")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/home/.pi/agent" "$tmp/bin" "$tmp/node_modules/@earendil-works"
 ln -s "$pi_package" "$tmp/node_modules/@earendil-works/pi-coding-agent"
-ln -s "$pi_package/node_modules/@earendil-works/pi-tui" "$tmp/node_modules/@earendil-works/pi-tui"
+ln -s "$("$root/scripts/pi-package-dir.sh" @earendil-works/pi-tui)" "$tmp/node_modules/@earendil-works/pi-tui"
 cp "$root/common/pi/.pi/agent/extensions/statusline.ts" "$tmp/statusline.ts"
 printf '%s' 'detailed' >"$tmp/home/.pi/agent/statusline-mode"
 printf '%s\n' '#!/bin/sh' \

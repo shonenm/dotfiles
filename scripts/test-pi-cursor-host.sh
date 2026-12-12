@@ -115,7 +115,7 @@ console.log("pi-cursor-host unit checks passed");
 NODE
 
 (
-  pi_package="$(npm root -g)/@earendil-works/pi-coding-agent"
+  pi_package=$("$root/scripts/pi-package-dir.sh")
   pkg_dir="${PI_CURSOR_AGENT_DIR:-$HOME/.pi/agent/npm/node_modules/pi-cursor-agent}"
   mkdir -p "$root/tmp"
   tmp=$(mktemp -d "$root/tmp/pi-cursor-transcript.XXXXXX")

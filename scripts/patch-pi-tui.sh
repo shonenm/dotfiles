@@ -2,7 +2,7 @@
 # pi-tui が tmux の極小 pane (1列/1行) で描画して例外終了するのを防ぐ local patch。
 set -euo pipefail
 
-dist_dir="${PI_TUI_DIST_DIR:-$(npm root -g)/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-tui/dist}"
+dist_dir="${PI_TUI_DIST_DIR:-$("$(dirname "$0")/pi-package-dir.sh" @earendil-works/pi-tui)/dist}"
 
 node - "$dist_dir" <<'NODE'
 const fs = require("node:fs");
