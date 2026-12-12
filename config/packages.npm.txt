@@ -3,7 +3,6 @@
 # AI CLI tools
 @openai/codex@0.147.0
 @google/gemini-cli@0.54.4
-@earendil-works/pi-coding-agent@1.9.0
 command-code@1.15.1
 
 # Claude Code token usage analytics (local JSONL parser)

@@ -33,7 +33,8 @@ jobs:
           sudo install gitleaks /usr/local/bin/gitleaks
       - name: Install Pi test dependencies
         run: |
-          npm install --global "$(grep '^@earendil-works/pi-coding-agent@' config/packages.npm.txt)"
-          pi install npm:pi-cursor-agent@0.4.4
+          curl -fsSL https://pi.dev/install.sh | sh
+          echo "$HOME/.pi/agent/bin" >> "$GITHUB_PATH"
+          "$HOME/.pi/agent/bin/pi" install npm:pi-cursor-agent@0.4.4
       - name: Run canonical checks
         run: scripts/dots check

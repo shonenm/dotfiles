@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-pi_package="$(npm root -g)/@earendil-works/pi-coding-agent"
-node --input-type=module - "$root" "$pi_package" <<'JS'
+pi_package=$("$root/scripts/pi-package-dir.sh")
+jiti_package=$("$root/scripts/pi-package-dir.sh" jiti)
+node --input-type=module - "$root" "$pi_package" "$jiti_package" <<'JS'
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-const [root, piPackage] = process.argv.slice(2);
+const [root, piPackage, jitiPackage] = process.argv.slice(2);
 const load = (path) => import(pathToFileURL(join(piPackage, path)).href);
 const { loadMcpConfig } = await load("dist/extensions/mcp/config.js");
 const { loadExtensionFromFactory, createExtensionRuntime } = await load("dist/core/extensions/loader.js");
 const { createEventBus } = await load("dist/core/event-bus.js");
 const { builtInExtensions } = await load("dist/extensions/index.js");
-const { createJiti } = await load("node_modules/jiti/lib/jiti.mjs");
+const { createJiti } = await import(pathToFileURL(join(jitiPackage, "lib/jiti.mjs")).href);
 const jiti = createJiti(import.meta.url, {
   alias: { "@earendil-works/pi-coding-agent": join(piPackage, "dist/index.js") },
 });

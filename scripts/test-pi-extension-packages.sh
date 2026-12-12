@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-pi_package="$(npm root -g)/@earendil-works/pi-coding-agent"
+pi_package=$("$root/scripts/pi-package-dir.sh")
 agent_home="$HOME"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

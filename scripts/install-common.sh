@@ -116,10 +116,29 @@ install_npm_packages() {
     installed="${installed}${installed:+$'\n'}${pkg}"
   done < <(read_package_list "$npm_file")
 
+}
+
+# 公式 installer は推移的依存を lockfile で固定して ~/.pi/agent/install に入れ、
+# `pi update` で本体を更新する。npm global は推移的依存を固定しないため使わない。
+# 既存の npm global 版は installer が managed install へ移行する。
+install_pi() {
+  local agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+  if [[ -f "$agent_dir/install/managed-install.json" ]]; then
+    if [[ "$UPDATE_INSTALL" == "true" ]]; then
+      log_info "Updating pi..."
+      "$agent_dir/bin/pi" update
+    else
+      log_success "pi already installed"
+    fi
+  else
+    log_info "Installing pi..."
+    # stdout が端末だと installer は最後に pi を起動するか尋ね、既定の Y で install を止める。
+    curl -fsSL https://pi.dev/install.sh | sh | cat
+  fi
+
   # pi-tui 0.84.1でも、tmux focus zoomでpaneが1列/1行になると描画例外でPiが終了する。
-  # npm更新のたびに再現可能なlocal patchを適用する。
+  # 本体の更新のたびに再現可能なlocal patchを適用する。
   "$DOTFILES_DIR/scripts/patch-pi-tui.sh"
-  "$DOTFILES_DIR/scripts/patch-pi-cursor-agent.sh" || true
 }
 
 # ネイティブ版は ~/.local/bin/claude の 1 箇所に入り自動更新される。

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-pi_package="$(npm root -g)/@earendil-works/pi-coding-agent"
+pi_package=$("$root/scripts/pi-package-dir.sh")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/node_modules/@earendil-works"
 ln -s "$pi_package" "$tmp/node_modules/@earendil-works/pi-coding-agent"
-ln -s "$pi_package/node_modules/@earendil-works/pi-tui" "$tmp/node_modules/@earendil-works/pi-tui"
+ln -s "$("$root/scripts/pi-package-dir.sh" @earendil-works/pi-tui)" "$tmp/node_modules/@earendil-works/pi-tui"
 cp "$root/common/pi/.pi/agent/extensions/"prompt-{history,stash}.ts "$tmp/"
 cd "$tmp"
 node --input-type=module - "$root" <<'JS'
