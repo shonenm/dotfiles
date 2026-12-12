@@ -134,6 +134,10 @@ install_pi() {
     log_info "Installing pi..."
     # stdout が端末だと installer は最後に pi を起動するか尋ね、既定の Y で install を止める。
     (set -o pipefail; curl -fsSL https://pi.dev/install.sh | sh | cat) || return 1
+    if [[ ! -f "$agent_dir/install/managed-install.json" ]]; then
+      log_error "pi installer finished without installing pi"
+      return 1
+    fi
   fi
 
   # pi-tui 0.84.1でも、tmux focus zoomでpaneが1列/1行になると描画例外でPiが終了する。
