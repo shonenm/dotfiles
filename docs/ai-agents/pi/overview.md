@@ -53,7 +53,7 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-`install_pi` が公式 installer (`curl -fsSL https://pi.dev/install.sh | sh`) で pi を `~/.pi/agent/install` に入れ、続けて`patch-pi-tui.sh`を適用する。npm global 版が残っていれば installer が移行する。`dots update` は `pi update` で本体を更新してから patch を再適用する。テストと patch は `scripts/pi-package-dir.sh` で installer が入れた package を探す。pi-tui 0.84.1はterminal幅1で幅3の行を描画すると例外終了するため、極小paneの間だけ描画を停止するlocal patchを再適用可能な形で管理する。`stow` で `common/pi/` がリンクされ `~/.pi/agent/AGENTS.md` が配置される。
+`install_pi` が公式 installer (`curl -fsSL https://pi.dev/install.sh | sh`) で pi を `~/.pi/agent/install` に入れ、続けて`patch-pi-tui.sh`を適用する。mise の Node に npm global 版が残っていれば、installer の前に `install_pi` がすべての Node から消す。`dots update` は `pi update` で本体を更新してから patch を再適用する。テストと patch は `scripts/pi-package-dir.sh` で installer が入れた package を探す。pi-tui 0.84.1はterminal幅1で幅3の行を描画すると例外終了するため、極小paneの間だけ描画を停止するlocal patchを再適用可能な形で管理する。`stow` で `common/pi/` がリンクされ `~/.pi/agent/AGENTS.md` が配置される。
 
 確認:
 
