@@ -1,6 +1,7 @@
 local in_tuios = vim.env.TUIOS_ENV == "1"
 -- Rex 側の binding は common/rex/.config/rex/init.lua の Ctrl+h/j/k/l。
-local in_rex = not in_tuios and (vim.env.REX_SESSION or "") ~= ""
+-- Rex Server 0.1.0-preview.23 以降は REX_SESSION を設定しないため REX_BLOCK で判定する。
+local in_rex = not in_tuios and (vim.env.REX_BLOCK or "") ~= ""
 
 local function tuios_report(verb, value)
   io.stdout:write("\027]7777;tuios-nvim-navigator;" .. verb .. ";" .. value .. "\007")
