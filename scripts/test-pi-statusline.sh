@@ -148,6 +148,13 @@ assert.equal(readFileSync(`${tmp}/home/.pi/agent/statusline-mode`, "utf8"), "off
 await commands.get("statusline").handler("", ctx);
 assert(footer().render(80).length > 0);
 await emit("turn_end");
+await emit("resources_discover");
+await emit("agent_settled");
+await emit("session_shutdown", { reason: "reload" });
+for (const key of ["hasUI", "ui", "cwd"]) {
+  Object.defineProperty(ctx, key, { get() { throw new Error("stale session context"); } });
+}
+await new Promise(resolve => setImmediate(resolve));
 assert(!existsSync(`${tmp}/home/ai-usage-called`), "Cursor usage must not be queried");
 
 console.log("OK: statusline preserves information across widths, hides unwanted telemetry, and keeps run controls/context colors");

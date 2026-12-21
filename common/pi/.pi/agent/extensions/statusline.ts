@@ -125,10 +125,6 @@ function contextLabel(ctx: ExtensionContext): string {
   return usage?.percent === null || usage?.percent === undefined ? "?" : `${Math.round(usage.percent)}%`;
 }
 
-function setTabTitle(ctx: ExtensionContext, state: string): void {
-  ctx.ui.setTitle(`π ${state} · ${basename(ctx.cwd)}`);
-}
-
 function installHeader(ctx: ExtensionContext): void {
   ctx.ui.setHeader((_tui, theme) => ({
     render(width: number): string[] {
@@ -212,6 +208,16 @@ class StatusOverlay implements Focusable {
 }
 
 export default function (pi: ExtensionAPI) {
+  let closed = false;
+  pi.on("session_shutdown", () => {
+    closed = true;
+  });
+
+  function setTabTitle(ctx: ExtensionContext, state: string): void {
+    if (closed || !ctx.hasUI) return;
+    ctx.ui.setTitle(`π ${state} · ${basename(ctx.cwd)}`);
+  }
+
   pi.registerCommand("statusline", {
     description: "Show or hide the session footer: on, off",
     getArgumentCompletions: () => [
@@ -261,7 +267,9 @@ export default function (pi: ExtensionAPI) {
   // makes this extension the deterministic owner while preserving wrapped editor behavior.
   pi.on("resources_discover", async (_event, ctx) => {
     installShell(pi, ctx);
-    setImmediate(() => installShell(pi, ctx));
+    setImmediate(() => {
+      if (!closed) installShell(pi, ctx);
+    });
   });
 
   pi.on("agent_start", async (_event, ctx) => {
