@@ -182,6 +182,7 @@ pueue用の `delegate_agent` だけは独立しているため、必要なら `c
 ### 統合Pi UI shell
 
 `extensions/statusline.ts`がheader、composer、footer、working indicator、terminal tab titleを単一ownerとして管理する。packageを重ねて同じsurfaceを後勝ちで上書きせず、既存のprompt history editorとskill highlightをwrapして入力機能を保持する。
+`session_shutdown` 後は、遅れて完了した処理から古いセッションのタブタイトルやエディタを更新しない。
 
 - compact header: model、作業directory、Pi version
 - state composer: `ASK` / `RUN` / `TOOL`、thinking level、context、`/status`導線
