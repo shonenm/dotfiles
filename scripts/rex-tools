@@ -23,6 +23,7 @@ TAG = "dotfiles-popup/"
 TERMINAL = "com.superlogical.terminal"
 POPUPS = {"g": "git", "G": "pr", "k": "editor", "P": "database",
           "Q": "ports", "j": "scratch", "A": "metadata", "F": "project", "l": "layout", "m": "swap"}
+PLUGINS = {"e": "rex_fingers"}
 ACTIONS = {"c": ("client.tab.new", {}), "n": ("client.tab.next", {}),
            "p": ("client.tab.previous", {}), "z": ("pane.zoom", {}),
            "s": ("session.switch", {}), "f": ("session.switch", {}),
@@ -462,6 +463,7 @@ def screen(stdscr, kind, session, block):
         lines = ["PREFIX — Ctrl+Space / Esc: cancel", "",
                  "g lazygit   G live-pr   k nvim   P pgcli   Q quay",
                  "j scratch   A metadata   F project   l layout   m swap   N dev template",
+                 "e hints",
                  "c new tab   n/p next/previous tab   z zoom   |/- split",
                  "Ctrl+h/j/k/l focus   H/J/K/L resize   s/f sessions   a activity   r reload",
                  "Ctrl+Space: send Ctrl+Space to terminal"]
@@ -571,6 +573,9 @@ def main():
             if char in POPUPS:
                 # popup の作成は init.lua の popup.lua が持つ。key binding と同じ action を呼ぶ。
                 rex(*(["-C", args.client] if args.client else []), "do", "dotfiles_" + POPUPS[char],
+                    "-s", args.session, "-b", args.block)
+            elif char in PLUGINS:
+                rex(*(["-C", args.client] if args.client else []), "do", PLUGINS[char],
                     "-s", args.session, "-b", args.block)
             elif char == "N":
                 template(args.session, args.block)

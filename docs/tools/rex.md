@@ -1,6 +1,6 @@
 # Rex
 
-> **由来:** **Upstream** [Rex](https://www.superlogical.com/rex/docs)、[terminal-browser](https://github.com/zenbu-labs/terminal-browser) / **Plugin** rexurrect（session 保存・復元） / **Configuration** `common/rex/` / **Custom** `popup.lua` の floating popup、`scripts/rex-tools` の prefix menu・メタデータ一覧・project picker・layout preset・pane swap picker、`scripts/rex-plugins` の plugin 取得（[区分](../provenance.md#区分)）
+> **由来:** **Upstream** [Rex](https://www.superlogical.com/rex/docs)、[terminal-browser](https://github.com/zenbu-labs/terminal-browser) / **Plugin** rexurrect（session 保存・復元）、rex-fingers（画面上の文字列のヒント選択）、rex-hostcolor（ssh 中の pane の色分け） / **Configuration** `common/rex/` / **Custom** `popup.lua` の floating popup、`scripts/rex-tools` の prefix menu・メタデータ一覧・project picker・layout preset・pane swap picker、`scripts/rex-plugins` の plugin 取得、`scripts/rex-hostcolor.lua` の popup 除外（[区分](../provenance.md#区分)）
 
 Mac の Rex native session 用。既存の tmux / TUIOS と remote 環境は変更しない。Rex Beta 0.1.0 build 1591 の server API で検証している。GUI の floating layer 描画は別途確認が必要。
 
@@ -43,6 +43,7 @@ helper はネットワークの `REX_SERVER` を拒否し、別ホストの cwd 
 | `F` | ghq / zoxide / home / dotfiles から project 選択 |
 | `l` | layout の保存・適用 |
 | `m` | 同じ window の pane を2つ fzf で選び、位置を入れ替える（tmux の `prefix m` と同じ）。floating layer の pane も候補に含め、dotfiles の popup と上の layer に完全に隠れた pane は除く |
+| `e` | [rex-fingers](#rex-fingers)。画面上の URL / path / hash をヒント文字で選ぶ（tmux の `prefix e` と同じ） |
 | `N` | 新しい tab に Neovim / Claude / shell の雛形 |
 | `c` / `n` / `p` | 新規 / 次 / 前の tab |
 | `s` / `f` | Rex 標準 session picker |
@@ -140,6 +141,20 @@ rex config reload
 追加は manifest に1行足して `rex-plugins sync` し、`init.lua` に `plugin("<module>")` を書く。plugin の読み込みに失敗しても設定全体は止めず、Rex の log に警告して読み飛ばす。manifest から外した plugin の取得先は消さず、`sync` が `unlisted` と報告する。中身を確認してから手で削除する。
 
 plugin が別の binary を必要とする場合、binary は [新ツール追加時の登録先](../install/setup-new-environment.md#新ツール追加時の登録先) に従って登録する。manifest は Lua module だけを扱う。`leaf rex install` のように `~/.config/rex/init.lua` を書き換える installer は Stow 先の正本を変更するため使わない。
+
+release に Lua と実行ファイルが揃って入る plugin は、版がずれないよう manifest ではなく mise（`common/mise/.config/mise/config.toml`）で入れ、`init.lua` の `mise_plugin` が install 先から読み込む。
+
+### rex-fingers
+
+[rex-fingers](https://github.com/xeind/rex-fingers) は pane 内の URL / path / hash などにヒント文字を付ける。`prefix e` のあと、ヒントでコピー、`Shift`+ヒントで pane へ貼り付け、`Ctrl`+ヒントで開く。`Esc` で閉じる。手元の Mac だけに入れる。
+
+`overlay = "float"` と `window_key = false` を変えない。既定の pane 描画方式は英字キー単体を全 pane で bind し、有効にすると日本語入力で一部の文字が打てなくなった。float 方式の制約として、Rex の host の pane では使えず、表示中は pane の上2行が隠れる。
+
+### rex-hostcolor
+
+[rex-hostcolor](https://github.com/williamrowell/rex-hostcolor) は手元の pane で `ssh` している間、背景を host ごとの色にし、header に host 名を出す。macOS のみ。Rex の host として開いた session は対象外。`install.sh` が launchd agent `com.user.rex-hostcolor` を登録する。listener は pane の label を書き換えるため、label で識別する dotfiles の popup は `scripts/rex-hostcolor.lua` で対象から外す。上流の `install.sh` は使わない。
+
+色や別名は `~/.config/rex/hostcolor.lua` に書ける（無ければ既定）。反映は `launchctl kickstart -k gui/$(id -u)/com.user.rex-hostcolor`、log は `~/.local/state/rex/hostcolor.log`。
 
 ## terminal-browser
 

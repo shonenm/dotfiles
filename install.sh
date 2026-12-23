@@ -828,6 +828,23 @@ PYEOF
 }
 
 # --- 3.7. Setup tmux plugins (TPM + tmux-which-key) ---
+# ssh 中の pane を host ごとに色分けする listener を launchd で常駐させる。
+install_rex_hostcolor() {
+  local label="com.user.rex-hostcolor"
+  local domain destination rex_bin
+  domain="gui/$(id -u)"
+  destination="$HOME/Library/LaunchAgents/$label.plist"
+  rex_bin="$(command -v rex)"
+  mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.local/state/rex"
+  sed -e "s|__HOME__|$HOME|g" -e "s|__REX__|$rex_bin|g" "$DOTFILES_DIR/templates/$label.plist" >"$destination"
+  # bootout は終了を待たずに戻るため、消えるまで待ってから登録し直す。
+  if launchctl print "$domain/$label" >/dev/null 2>&1; then
+    launchctl bootout "$domain/$label"
+    while launchctl print "$domain/$label" >/dev/null 2>&1; do sleep 0.2; done
+  fi
+  launchctl bootstrap "$domain" "$destination"
+}
+
 setup_tmux_plugins() {
   local tpm_path="$HOME/.tmux/plugins/tpm"
 
@@ -1305,7 +1322,11 @@ main() {
   if command_exists rex; then
     "$DOTFILES_DIR/scripts/rex-plugins" sync || { log_error "Rex plugin sync failed"; SETUP_FAILED=true; }
   fi
-  # 3.7.2. rexurrect autosave (launchd agent). 復元は common/rex/.config/rex/init.lua の auto-restore
+  # 3.7.2. rex-hostcolor listener (launchd agent)
+  if [[ "$(uname -s)" == Darwin ]] && command_exists rex; then
+    install_rex_hostcolor || { log_error "rex-hostcolor install failed"; SETUP_FAILED=true; }
+  fi
+  # 3.7.3. rexurrect autosave (launchd agent). 復元は common/rex/.config/rex/init.lua の auto-restore
   if command_exists rex && command_exists rexurrect; then
     rexurrect autosave install >/dev/null || { log_error "rexurrect autosave install failed"; SETUP_FAILED=true; }
   fi

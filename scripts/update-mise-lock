@@ -65,14 +65,16 @@ configs = (
 )
 for path, required in configs:
     config = tomllib.loads(path.read_text())
-    for name in config["tools"]:
+    for name, spec in config["tools"].items():
         entries = lock["tools"].get(name.split("[", 1)[0], [])
         assert entries, f"mise lockfile is missing {name}"
         platforms = {key.removeprefix("platforms.") for entry in entries for key in entry if key.startswith("platforms.")}
         backends = {entry.get("backend", "") for entry in entries}
         if not platforms and all(backend.startswith(("cargo:", "npm:")) for backend in backends):
             continue
-        missing = required - platforms
+        # `os` で対象を絞ったツールは、該当する platform だけを要求する。
+        targets = spec.get("os", ["linux", "macos"]) if isinstance(spec, dict) else ["linux", "macos"]
+        missing = {platform for platform in required if platform.split("-")[0] in targets} - platforms
         assert not missing, f"mise lockfile is missing {name} platforms: {', '.join(sorted(missing))}"
 # npm tools pin their dependency tree in a sidecar directory next to the lockfile.
 for name, entries in lock["tools"].items():
