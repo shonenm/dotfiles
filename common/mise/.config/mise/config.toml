@@ -17,7 +17,7 @@ deno = "latest"
 go = "latest"
 cloudflared = "latest"
 "github:babashka/babashka" = "latest"
-"github:shonenm/live-pr" = { version = "2.0.0-alpha.11", minimum_release_age = "0s" }
+"github:shonenm/live-pr" = { version = "2.0.0-alpha.12", minimum_release_age = "0s" }
 # Rex plugin。release に Lua と実行ファイルが揃って入るため、版のずれが起きない mise で取得する。
 # 読み込みは common/rex/.config/rex/init.lua。手元の Mac の Rex だけで動かし、host 側には不要。
 "github:xeind/rex-fingers" = { version = "latest", os = ["macos"] }
