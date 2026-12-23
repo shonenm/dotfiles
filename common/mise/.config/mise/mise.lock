@@ -1045,32 +1045,32 @@ url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/832225665"
 provenance = "github-attestations"
 
 [[tools."github:shonenm/live-pr"]]
-version = "2.0.0-alpha.10"
+version = "2.0.0-alpha.11"
 backend = "github:shonenm/live-pr"
-specifiers = ["2.0.0-alpha.10"]
+specifiers = ["2.0.0-alpha.11"]
 
 [tools."github:shonenm/live-pr"."platforms.linux-arm64"]
-checksum = "sha256:929fe2caef099dc1b3afb0b7fddcfca46943229452986a0f847bd45225d98ab7"
-url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.10/live-pr_2.0.0-alpha.10_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/920136670"
+checksum = "sha256:5f6a2023070b5ad63a89b10c1dbe2d896bb45bb8692534985dc9298acb1bcd17"
+url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.11/live-pr_2.0.0-alpha.11_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/926447756"
 provenance = "github-attestations"
 
 [tools."github:shonenm/live-pr"."platforms.linux-x64"]
-checksum = "sha256:6a9632589ae17edad4306d77f10d48263f9313a50ea6578b4efebac2e0d047f1"
-url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.10/live-pr_2.0.0-alpha.10_Linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/920136788"
+checksum = "sha256:e045a68b2e8fdf72aed2624d56641576f8861ff7b7a3dff78ac017cb20bddab2"
+url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.11/live-pr_2.0.0-alpha.11_Linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/926447754"
 provenance = "github-attestations"
 
 [tools."github:shonenm/live-pr"."platforms.macos-arm64"]
-checksum = "sha256:9808338c4d47d9186c7ab2b9115ced482ee9cc4a175fe56c38026ca8b438c6ee"
-url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.10/live-pr_2.0.0-alpha.10_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/920136661"
+checksum = "sha256:7f6991e74511bb22accbdd763c9f4dc55cdc4243704af84f1031bfcfcdf39d7d"
+url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.11/live-pr_2.0.0-alpha.11_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/926447753"
 provenance = "github-attestations"
 
 [tools."github:shonenm/live-pr"."platforms.macos-x64"]
-checksum = "sha256:45da49738887ab59bb09c95f34210a36fca2587f8e1f4a782369d195c3baed93"
-url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.10/live-pr_2.0.0-alpha.10_Darwin_amd64.tar.gz"
-url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/920136668"
+checksum = "sha256:6a592553cb44ef9c3bab91bd5d5051f8bccac75b512db9ae5fbc6db20bf2c014"
+url = "https://github.com/shonenm/live-pr/releases/download/v2.0.0-alpha.11/live-pr_2.0.0-alpha.11_Darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/shonenm/live-pr/releases/assets/926447750"
 provenance = "github-attestations"
 
 [[tools."github:unhappychoice/gittype"]]
