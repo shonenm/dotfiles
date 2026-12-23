@@ -1102,6 +1102,23 @@ checksum_source = "mise-versions"
 url = "https://github.com/unhappychoice/gittype/releases/download/v0.10.5/gittype-v0.10.5-x86_64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/unhappychoice/gittype/releases/assets/747762598"
 
+[[tools."github:xeind/rex-fingers"]]
+version = "0.8.2"
+backend = "github:xeind/rex-fingers"
+specifiers = ["latest"]
+
+[tools."github:xeind/rex-fingers"."platforms.macos-arm64"]
+checksum = "sha256:66ff4423b625a1d286c158b20bd84f985a2db6986ac382cef208a276691a1504"
+checksum_source = "mise-versions"
+url = "https://github.com/xeind/rex-fingers/releases/download/v0.8.2/rex-fingers-v0.8.2-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/xeind/rex-fingers/releases/assets/890957836"
+
+[tools."github:xeind/rex-fingers"."platforms.macos-x64"]
+checksum = "sha256:f96cf07c3a72a82b35337c9b888bbce4d51b7871e99e543415036a4b03dcc314"
+checksum_source = "mise-versions"
+url = "https://github.com/xeind/rex-fingers/releases/download/v0.8.2/rex-fingers-v0.8.2-darwin-amd64.tar.gz"
+url_api = "https://api.github.com/repos/xeind/rex-fingers/releases/assets/890957838"
+
 [[tools.go]]
 version = "1.27.4"
 backend = "core:go"

@@ -26,6 +26,25 @@ local function plugin(module, opts)
   return mod
 end
 
+-- release に Lua と実行ファイルが揃う plugin は mise で入れ、その install 先から読み込む。
+local mise_installs = os.getenv("HOME") .. "/.local/share/mise/installs/"
+local function mise_plugin(dir, file, opts)
+  local path = mise_installs .. dir .. "/latest/" .. file
+  local f = io.open(path)
+  -- 手元の Mac だけに入れるため、host の server に無いのは正常。
+  if not f then return rex.log("info", "plugin " .. dir .. " は未導入です（Mac では mise install）") end
+  f:close()
+  dofile(path).setup(opts)
+end
+-- 画面上の URL / path / hash にヒントを出す（tmux の thumbs と同じ prefix e）。
+-- overlay = "pane" と window_key は英字キー単体を全 pane で bind し、日本語入力の文字が欠けるため使わない。
+mise_plugin("github-xeind-rex-fingers", "lua/rex-fingers/init.lua", {
+  binary = mise_installs .. "github-xeind-rex-fingers/latest/bin/rex-fingers",
+  key = "ctrl+space>e", window_key = false, overlay = "float",
+  -- Ctrl+hint で開くとき、pane 移動の Ctrl+h/j/k/l と重なる文字を外す。
+  alphabet = "asdfwerzxvuopgtyb",
+})
+
 -- floating popup は popup.lua が local / remote host とも server の接続から直接作る。
 local popup = require("popup")
 -- Talon の音声コマンドから呼ぶ tab 一覧と agent pane への移動。

@@ -1,2 +1,4 @@
 # Rex plugin の正本。scripts/rex-plugins sync が取得し、init.lua が package.path に加える。
 # name  owner/repo  commit  [Lua ディレクトリ。省略時は repo 直下の init.lua を name で require]
+# rex-hostcolor は init.lua ではなく scripts/rex-hostcolor.lua（launchd）から読み込む。
+rex-hostcolor williamrowell/rex-hostcolor c01c9f3a11ff1d6c0b0b9c4ca14412ed7d46074b
