@@ -240,25 +240,6 @@ install_serena() {
   log_success "Serena MCP installed"
 }
 
-install_context_mode() {
-  if ! command_exists claude; then
-    log_warn "claude CLI not found, skipping context-mode"
-    return
-  fi
-
-  if claude plugin list 2>/dev/null | grep -q "context-mode@context-mode"; then
-    log_success "context-mode plugin already installed"
-    return
-  fi
-
-  log_info "Installing Context Mode Claude Code plugin..."
-  if ! claude plugin marketplace list 2>/dev/null | grep -q "^  ❯ context-mode$"; then
-    claude plugin marketplace add mksglu/context-mode
-  fi
-  claude plugin install context-mode@context-mode
-  log_success "context-mode plugin installed"
-}
-
 install_pstack() {
   if ! command_exists claude; then
     log_warn "claude CLI not found, skipping pstack"
