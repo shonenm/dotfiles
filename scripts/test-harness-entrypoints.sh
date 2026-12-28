@@ -37,18 +37,7 @@ lock = tomllib.loads((root / "common/mise/.config/mise/mise.lock").read_text())
 assert config["settings"]["lockfile"] is True
 assert config["settings"]["minimum_release_age"] == "3d"
 assert len(lock["tools"]) == len(config["tools"]) + len(linux["tools"])
-for tools, required in (
-    (config["tools"], {"linux-x64", "linux-arm64", "macos-x64", "macos-arm64"}),
-    (linux["tools"], {"linux-x64", "linux-arm64"}),
-):
-    for name in tools:
-        entries = lock["tools"].get(name.split("[", 1)[0], [])
-        assert entries, name
-        platforms = {key.removeprefix("platforms.") for entry in entries for key in entry if key.startswith("platforms.")}
-        backends = {entry.get("backend", "") for entry in entries}
-        if not platforms and all(backend.startswith(("cargo:", "npm:")) for backend in backends):
-            continue
-        assert required <= platforms, (name, required - platforms)
+subprocess.run([sys.executable, root / "scripts/check-mise-lock.py", root, root / "common/mise/.config/mise/mise.lock"], check=True)
 for line in (root / "config/packages.npm.txt").read_text().splitlines():
     line = line.strip()
     if line and not line.startswith("#"):
@@ -68,7 +57,7 @@ assert "locks" in (root / "common/mise/.stow-local-ignore").read_text().split()
 with tempfile.TemporaryDirectory() as directory:
     sandbox = pathlib.Path(directory)
     fixture = sandbox / "repo"
-    for relative in ("scripts/update-mise-lock", "common/mise/.config/mise/config.toml", "config/mise-linux.toml"):
+    for relative in ("scripts/update-mise-lock", "scripts/check-mise-lock.py", "common/mise/.config/mise/config.toml", "config/mise-linux.toml"):
         target = fixture / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / relative, target)
