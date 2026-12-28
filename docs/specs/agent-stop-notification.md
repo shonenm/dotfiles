@@ -51,8 +51,8 @@ Provider hookはpane state更新を同期完了してから戻る。pane単位�
 
 record間のfield区切りは`0x1f`(US)を使う。tmux 3.4〜3.5aはコマンド出力をvisエスケープするため`0x1f`が`\037`という文字列になる(3.6で解消)。該当版では分割が1 fieldに潰れ、sidebar daemonが描画対象を見失って即終了するので、`tmux list-*`出力は読み取り境界で`agent_unvis` (`tmux-agent-lib.sh`) を通して復号する。非該当版ではno-op。
 
-- `prefix+a`: read-only `capture-pane` previewとpane jump。実paneの`swap-pane`は行わない。
-- `prefix+A`: sidebarのtoggle。描画はtmux serverごとに1本のdaemon (`tmux-agent-sidebar.sh daemon`) が担い、同じindexから3秒周期でframeを組み立て、各sidebar paneの`pane_tty`へ直接書き込む。pane側のprocessはpaneを保持するだけで状態を持たない。frameのうちpaneごとに異なるのは現在session/groupのmarkerとpane寸法だけなので、収集は1 tickに1回で済む。sidebarが1枚も無くなるとdaemonは終了し、次のtoggleで再起動する。
+- `tmux-agent-status.sh popup`（キー割り当てなし）: read-only `capture-pane` previewとpane jump。実paneの`swap-pane`は行わない。
+- `prefix+a`: sidebarのtoggle。描画はtmux serverごとに1本のdaemon (`tmux-agent-sidebar.sh daemon`) が担い、同じindexから3秒周期でframeを組み立て、各sidebar paneの`pane_tty`へ直接書き込む。pane側のprocessはpaneを保持するだけで状態を持たない。frameのうちpaneごとに異なるのは現在session/groupのmarkerとpane寸法だけなので、収集は1 tickに1回で済む。sidebarが1枚も無くなるとdaemonは終了し、次のtoggleで再起動する。
 - session/window切替時は`tmux-agent-sidebar.sh poke`がindexをinvalidateしてdaemonへ`SIGUSR1`を送り、polling周期を待たずに再描画する。
 - USAGE セクションはリミット消化ペースの推定を表示できる。tmux global optionで項目ごとにオンオフ(未設定=1):
   - `@agent-sidebar-usage-dot`: `% 残り時間` の右に色付き丸を置く

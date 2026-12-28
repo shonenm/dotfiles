@@ -54,7 +54,7 @@ Gemini CLI の `~/.gemini/settings.json` との干渉を避けるため、`agy` 
 `common/agy/.gemini/config/hooks/agy-notify.sh` が `agy` のライフサイクルを `tmux-claude-pane.sh` / `ai-notify.sh`（provider: `agy`）へ橋渡しし、stdout には常に `{}` を返す。詳細は [AI agent状態管理](../../specs/agent-stop-notification.md) を参照。
 
 - Slack 通知は 1Password の `op://Personal/Antigravity Webhook/password` を `install.sh` / `ai-notify.sh --setup agy` / `--refresh-cache` でキャッシュして使用し、未キャッシュ時は `gemini` キャッシュへフォールバックする（hook 実行時に `op` を直接呼ばない）。
-- クォータ使用量は `tools/ai-usage`（`ai-usage agy`、`agy usage --json` を 5 分キャッシュ）で取得し、tmux サイドバー (`prefix A`)・Rex Metadata (`prefix A`)・TUIOS (`tui usage`) に表示する。
+- クォータ使用量は `tools/ai-usage`（`ai-usage agy`、`agy usage --json` を 5 分キャッシュ）で取得し、tmux サイドバー (`prefix a`)・Rex Metadata (`prefix a`)・TUIOS (`tui usage`) に表示する。
 
 ## 検証
 

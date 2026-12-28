@@ -39,7 +39,7 @@ helper はネットワークの `REX_SERVER` を拒否し、別ホストの cwd 
 | `P` | pgcli。pane の起動環境の `DATABASE_URL`、未設定なら既存 tmux と同じ localhost 接続先 |
 | `Q` | quay、80% × 80% |
 | `j` | 永続 scratch shell、80% × 80% |
-| `A` | メタデータ一覧、80% × 80% |
+| `a` | メタデータ一覧、80% × 80% |
 | `F` | ghq / zoxide / home / dotfiles から project 選択 |
 | `l` | layout の保存・適用 |
 | `m` | 同じ window の pane を2つ fzf で選び、位置を入れ替える（tmux の `prefix m` と同じ）。floating layer の pane も候補に含め、dotfiles の popup と上の layer に完全に隠れた pane は除く |
@@ -47,7 +47,6 @@ helper はネットワークの `REX_SERVER` を拒否し、別ホストの cwd 
 | `N` | 新しい tab に Neovim / Claude / shell の雛形 |
 | `c` / `n` / `p` | 新規 / 次 / 前の tab |
 | `s` / `f` | Rex 標準 session picker |
-| `a` | Rex 標準 Activity の toggle |
 | `z` | zoom |
 | `\|` / `-` | 左右 / 上下分割 |
 | `Ctrl+h/j/k/l` | pane 移動（prefix なしでも可） |
@@ -74,7 +73,7 @@ block の識別は `dotfiles-popup/<kind>/<呼出元block ID>` という label �
 
 ## メタデータ一覧
 
-`prefix A`、または command palette の **Dotfiles: Metadata**。固定 header に project / host / cwd / 取得時刻を表示し、本文を **GIT / SYSTEM / AI USAGE / AGENTS** に分ける。使用量は列揃えした数値とバーで、provider 名を `ai-usage` のアイコンと provider ごとの色（tmux sidebar と同系の 256 色）、数値を既定色で表示し、80% 以上だけ黄色にする。agent は状態別の色で表示する。狭い画面では縦並び。色が使えなくてもラベルと数値は残る。
+`prefix a`、または command palette の **Dotfiles: Metadata**。固定 header に project / host / cwd / 取得時刻を表示し、本文を **GIT / SYSTEM / AI USAGE / AGENTS** に分ける。使用量は列揃えした数値とバーで、provider 名を `ai-usage` のアイコンと provider ごとの色（tmux sidebar と同系の 256 色）、数値を既定色で表示し、80% 以上だけ黄色にする。agent は状態別の色で表示する。狭い画面では縦並び。色が使えなくてもラベルと数値は残る。
 
 `q` / Esc で閉じ、`r` で手動更新、`j/k` で本文を scroll。`d` で agent の報告時刻と未対応項目の説明を表示する。内部 block ID は通常画面に出さない。
 
