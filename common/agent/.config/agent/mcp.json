@@ -24,7 +24,10 @@
     "syntopic": {
       "type": "http",
       "url": "https://mcp.beta.syntopic.io/mcp",
-      "oauth": { "clientRegistration": "dcr" }
+      "oauth": {
+        "clientId": "syntopic-mcp",
+        "callbackUrl": "http://localhost/callback"
+      }
     }
   }
 }
