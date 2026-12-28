@@ -19,7 +19,7 @@
 | `prefix f` (tmux-session-color.sh) | ローカル session のみ | 色付き fzf picker + プレビュー |
 | **`prefix C-f` (sesh)** | **config + tmux + zoxide + fd 横断** | **多段フィルタ popup (公式 README 流)** |
 | **`Alt-s` (zsh widget)** | 同上、シェルから起動 | tmux 外からでも sesh へ |
-| `prefix A` (tmux-agent-sidebar.sh) | 全 AI agent の状態 | 常時表示の AI 状態サイドバー pane |
+| `prefix a` (tmux-agent-sidebar.sh) | 全 AI agent の状態 | 常時表示の AI 状態サイドバー pane |
 
 sesh の強みは「セッションが存在しない場合は zoxide/wildcard から新規作成する」機能。既存セッション切替のみなら `prefix s` / `prefix f` で十分。
 

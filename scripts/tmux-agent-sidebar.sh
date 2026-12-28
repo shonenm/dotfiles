@@ -1,7 +1,7 @@
 #!/bin/bash
 # AI Agent サイドバー (常設・アンビエント表示)
 # 「セッションごとに何体の AI がいて各々どの状態か」を一目で見るための密な表示。
-# AI 1体 = 色付きアイコン1個(色で状態)。詳細/ジャンプは prefix+a の横断ビューに任せる。
+# AI 1体 = 色付きアイコン1個(色で状態)。詳細/ジャンプは tmux-agent-status.sh popup の横断ビューに任せる。
 # 状態源は pane option(@agent_status) + リモート/コンテナの file store。
 # 仕様: docs/specs/agent-stop-notification.md §5.3
 #
@@ -500,7 +500,7 @@ case "${1:-toggle}" in
     ;;
   resize-all)
     # サイドバー pane を固定幅へ即時補正(client-resized/session-changed/window-layout-changed hook 用)。
-    # tmux はリサイズを比例配分するため、prefix+a の swap-pane 等でレイアウトが変わると固定幅が
+    # tmux はリサイズを比例配分するため、swap-pane 等でレイアウトが変わると固定幅が
     # 崩れて広がる。それを WIDTH へ snap し直す。$2 に window_id があればその window のみ対象。
     # 既に WIDTH の pane は resize しない: resize 自体が window-layout-changed を再発火するため、
     # 無条件 resize だと hook 経由で無限ループになる(差分があるときだけ補正 → 1回で収束)。

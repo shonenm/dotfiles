@@ -460,7 +460,7 @@ tmux-which-key 設定:
 
 AI エージェント状態監視（自前スクリプト）:
 - provider hook / pi extensionがpane optionへ状態を書き、`scripts/tmux-agent-index.sh`がtmux server単位でcacheする
-- `scripts/tmux-agent-status.sh`は全agentのread-only previewとpane jumpを提供する。実paneのswapは行わない
+- `scripts/tmux-agent-status.sh`は全agentのread-only previewとpane jumpを`popup`サブコマンドで提供する（キー割り当てなし）。実paneのswapは行わない
 - `scripts/tmux-agent-sidebar.sh`は同じindexからセッショングループ別の状態を常時表示する
 - event heartbeat対応providerではTUI spinnerを無視し、120秒進捗がなければhang表示する
 - サイドバー下部に Claude / Codex / Gemini / Cursor / Grok の使用量を表示。Codex / Grok は OAuth token を自前で refresh する（refresh token 自体が invalidated の場合のみ `codex login` / `grok login` が必要）。行のラベルは provider 既定だが、Codex は plan により枠構成が変わる（Plus は 5h + 7d、free は 30d のみ）ため API の window 長からラベルを決め、存在しない枠は行を出さない
@@ -477,8 +477,7 @@ AI エージェント状態監視（自前スクリプト）:
 
 | キー | 動作 |
 |------|------|
-| `prefix a` | エージェント状態 popup を開き、選択したペインへジャンプ |
-| `prefix A` | AI エージェントサイドバー pane を toggle |
+| `prefix a` | AI エージェントサイドバー pane を toggle |
 | `prefix R` | watcher 再起動 + 即時スキャン（残留/ハング検出の GC） |
 
 以前使用していた tmux-sensible、tmux-yank、tmux-cpu は削除済み:

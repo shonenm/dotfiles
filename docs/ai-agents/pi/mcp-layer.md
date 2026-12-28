@@ -35,6 +35,8 @@ stdioとStreamable HTTPはpi標準実装が扱う。独自transportは追加し�
 
 `/mcp` や `pi mcp add/remove` によるglobal設定の変更はsymlink先の共有正本にも反映される。piだけの差分はproject側へ置く。
 
+`syntopic` はClaude Codeと同じベータ版のHTTPサーバーを使う。匿名の動的登録は制限されているため、登録済みの `syntopic-mcp` を指定する。リダイレクト先には `127.0.0.1` ではなく `localhost` を使う。初回は `pi mcp login syntopic` を実行し、ブラウザで認可する。
+
 ## Toolと権限
 
 tool名は `mcp__<server>__<tool>`。既定のexposureは `codemode` で、toolを直接modelへ宣言せず、`searchTools()` / `describeNamespace()` で発見して呼ぶ。`deferred` は `tool_search` で発見し、`direct` は常時宣言する。
