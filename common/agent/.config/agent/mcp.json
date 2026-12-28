@@ -23,7 +23,11 @@
     },
     "syntopic": {
       "type": "http",
-      "url": "https://mcp.beta.syntopic.io/mcp"
+      "url": "https://mcp.beta.syntopic.io/mcp",
+      "oauth": {
+        "clientId": "syntopic-mcp",
+        "callbackUrl": "http://localhost/callback"
+      }
     }
   }
 }
