@@ -22,14 +22,13 @@
       }
     },
     "syntopic-beta": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["/home/matsushima/syntopic-platform/packages/mcp/dist/index.js"],
-      "env": {
-        "SYNTOPIC_API_URL": "https://beta.syntopic.io/bff",
-        "SYNTOPIC_WEB_URL": "https://beta.syntopic.io"
+      "type": "http",
+      "url": "https://mcp.beta.syntopic.io/mcp",
+      "oauth": {
+        "clientId": "syntopic-mcp",
+        "callbackUrl": "http://localhost/callback"
       },
-      "description": "SynTopic beta via PAT",
+      "description": "SynTopic beta via OAuth",
       "enabled": true,
       "maxResultSize": 10000
     }
