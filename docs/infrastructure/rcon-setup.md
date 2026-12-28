@@ -173,8 +173,7 @@ exit        # ssh 抜ける
 attach 中の host tmux で:
 
 ```
-prefix+A   # AI agent サイドバー toggle
-prefix+a   # agent status popup → ペインへジャンプ
+prefix+a   # AI agent サイドバー toggle
 ```
 
 期待:

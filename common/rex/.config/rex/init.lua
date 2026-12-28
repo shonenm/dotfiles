@@ -104,7 +104,7 @@ rex.bind("ctrl+space>ctrl+space", "pane.send_key", { key = "ctrl+space" })
 for _, entry in ipairs({
   { "git", "Lazygit", "g" }, { "pr", "Live PR", "shift+g" }, { "editor", "Neovim", "k" },
   { "database", "PostgreSQL", "shift+p" }, { "ports", "Quay", "shift+q" },
-  { "scratch", "Scratch Shell", "j" }, { "metadata", "Metadata", "shift+a" },
+  { "scratch", "Scratch Shell", "j" }, { "metadata", "Metadata", "a" },
   { "project", "Project Picker", "shift+f" }, { "layout", "Layout Presets", "l" },
   { "swap", "Swap Panes", "m" },
 }) do
@@ -117,7 +117,7 @@ rex.bind("ctrl+space>shift+n", "dotfiles_dev")
 for _, entry in ipairs({
   { "c", "client.tab.new" }, { "n", "client.tab.next" }, { "p", "client.tab.previous" },
   { "z", "pane.zoom" }, { "s", "session.switch" }, { "f", "session.switch" },
-  { "a", "client.sidebar.activity.toggle" }, { "r", "client.config.reload" },
+  { "r", "client.config.reload" },
   { "shift+\\", "pane.split", { direction = "right" } },
   { "-", "pane.split", { direction = "down" } },
   { "h", "pane.focus", { direction = "left" } },
