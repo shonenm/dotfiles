@@ -35,7 +35,7 @@ stdioとStreamable HTTPはpi標準実装が扱う。独自transportは追加し�
 
 `/mcp` や `pi mcp add/remove` によるglobal設定の変更はsymlink先の共有正本にも反映される。piだけの差分はproject側へ置く。
 
-`syntopic` はClaude Codeと同じベータ版のHTTPサーバーを使う。初回は `pi mcp login syntopic` を実行し、ブラウザで認可する。
+`syntopic` はClaude Codeと同じベータ版のHTTPサーバーを使う。認可画面でPiの既定のクライアントIDが `Client not found` になるため、動的クライアント登録（DCR）を指定する。初回は `pi mcp login syntopic` を実行し、ブラウザで認可する。
 
 ## Toolと権限
 
