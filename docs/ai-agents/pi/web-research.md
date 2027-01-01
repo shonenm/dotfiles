@@ -51,7 +51,7 @@ curl -fsS 'http://localhost:8899/search?q=test&format=json' >/dev/null
 docker compose -f docker-compose.searxng.yml down
 ```
 
-SearXNGが停止している場合はJinaへfallbackする。Jina API keyは任意で、設定する場合は `JINA_API_KEY` を使う。
+SearXNGが停止中・空・候補が残らない場合は、外部のJina Searchへ検索語を送る。日本語を含む場合は日本語検索を使う。`site:` はホスト名またはそのサブドメインで照合し、`site:github.com` 単独指定はGitHubエンジンに検索語だけを渡す。SearXNGの候補を件数制限前に検査し、タイトル・本文抜粋・URLに検索語が2つ以上（1語なら1つ）含まれるものを残す。Jinaの応答は別形式なので、取得時にも対象サイトと本文を確認する。Jina API keyは任意で、設定する場合は `JINA_API_KEY` を使う。
 
 ## Skills
 

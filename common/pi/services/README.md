@@ -20,4 +20,4 @@ docker compose -f docker-compose.searxng.yml down
 - rate limiter: `searxng/limiter.toml`
 - pi側実装: `../.pi/agent/extensions/web-tools.ts`
 
-SearXNGが利用できない場合、`web-tools.ts` はJina Searchへfallbackする。詳細は [`docs/ai-agents/pi/web-research.md`](../../../docs/ai-agents/pi/web-research.md)。
+SearXNGが利用できないか有効な検索候補が残らない場合、`web-tools.ts` はJina Searchへfallbackする。詳細は [`docs/ai-agents/pi/web-research.md`](../../../docs/ai-agents/pi/web-research.md)。

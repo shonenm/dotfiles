@@ -175,8 +175,21 @@ try {
   }
   assert(runtime.extensions.some((extension) => extension.path === "builtin:mcp" && extension.commands.has("mcp")));
   const owner = (name) => runtime.extensions.find((extension) => extension.commands.has(name))?.path;
-  for (const name of ["btw", "sessions", "review", "handoff"]) assert.equal(owner(name), join(agentRoot, `extensions/${name}/index.ts`));
+  for (const name of ["btw", "sessions", "files", "review", "handoff"]) assert.equal(owner(name), join(agentRoot, `extensions/${name}/index.ts`));
   assert(owner("loop")?.includes("/@trevonistrevon/pi-loop/"));
+  const research = runtime.extensions.find(extension => extension.commands.has("autoresearch"));
+  assert(research?.path.includes("/pi-autoresearch/"));
+  for (const name of ["experiment", "experiment_set"]) assert.equal(research.tools.get(name)?.definition.defaultActive, false);
+  const settings = JSON.parse(readFileSync(join(root, "common/pi/.pi/agent/settings.json"), "utf8"));
+  assert(settings.enabledModels.includes(`${settings.defaultProvider}/${settings.defaultModel}`));
+  assert.equal(settings.markdown.mermaid, "final");
+  assert(!owner("pi-mermaid"));
+  const { createMermaidMarkdownTransformer } = await host("dist/modes/interactive/components/mermaid.js");
+  const render = createMermaidMarkdownTransformer({ getMode: () => settings.markdown.mermaid });
+  const diagram = "~~~mermaid\ngraph TD\nA --> B\n~~~";
+  const context = { messageType: "assistant", availableWidth: 80 };
+  assert.equal(render(diagram, { ...context, isStreaming: true }), diagram);
+  assert(!render(diagram, { ...context, isStreaming: false }).includes("mermaid"));
   assert.equal(owner("fast"), join(fastRoot, "index.ts"));
   for (const name of ["session-name", "session-export", "session-import"]) assert(owner(name)?.endsWith("/extensions/session-manager.ts"));
   for (const warning of runtime.warnings ?? []) {
@@ -185,6 +198,28 @@ try {
   }
   const runtimeTools = new Set(runtime.extensions.flatMap((extension) => [...extension.tools.keys()]));
   for (const name of ["memory_search", "session_search", "ask_user", "todo", "list_sessions", "sem_entities", "sem_context", "sem_impact", "vcc_recall"]) assert(runtimeTools.has(name));
+  const search = runtime.extensions.find(extension => extension.tools.has("web_search")).tools.get("web_search").definition;
+  writeFileSync(join(tmp, "curl"), `#!/bin/sh
+case "$*" in
+  *localhost:8899*) printf '%s' "$FIXTURE_RESULTS" ;;
+  *s.jina.ai*) echo 'https://github.com/example/pi' ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+  process.env.PATH = tmp + ":" + process.env.PATH;
+  const query = async (results, query) => {
+    process.env.FIXTURE_RESULTS = JSON.stringify({ results });
+    return search.execute("fixture", { query, num: 1 }, undefined, undefined, ctx);
+  };
+  const wrong = { url: "https://github.com.invalid/signin", title: "Pi extensions" };
+  const good = { url: "https://docs.github.com/pi", title: "Pi extensions" };
+  assert.equal((await query([], "pi extensions")).details.backend, "jina");
+  assert.equal((await query([wrong], "site:github.com pi extensions")).details.backend, "jina");
+  assert.equal((await query([wrong], "terminal agent")).details.backend, "jina");
+  const filtered = await query([wrong, good], "site:github.com pi extensions");
+  assert.equal(filtered.details.backend, "searxng");
+  assert(filtered.content[0].text.includes(good.url));
+  assert(!filtered.content[0].text.includes(wrong.url));
   assert(!runtimeTools.has("automode_inspect"));
   assert.equal(owner("automode"), undefined);
   assert(runtime.extensions.every((extension) => !extension.path.includes("pi-automode")));

@@ -5,14 +5,10 @@
 - Documentation and code comments: Preserve the existing language; do not translate them.
 
 ## Scope and Simplicity
-- Implement exactly the requested behavior and the minimum support required for it to work.
-- Prefer, in order: delete or reuse existing code; standard library or native platform features; an already-installed dependency; minimal new code.
-- Do not add an abstraction, dependency, configuration option, compatibility layer, fallback, feature flag, or new file without a concrete requirement in the current task.
-- Do not design for hypothetical future use. One current implementation does not need an interface, factory, registry, or plugin point.
-- Do not turn optional review observations into implementation scope.
-- If two solutions satisfy the request, choose the one with fewer concepts, files, and lines.
-- Stop when the requested behavior works, the smallest relevant check passes, and the required commit/push/PR steps are complete.
-- Do not simplify away correctness, security, data integrity, accessibility basics, or an explicit user requirement.
+- Implement the requested behavior and its minimum support. Prefer reuse or deletion,
+  then native features, installed dependencies, and finally minimal new code.
+- Avoid speculative abstractions, configuration, files, dependencies, and optional
+  review work. Preserve correctness, security, data integrity and accessibility.
 
 ## Interaction and Execution
 Infer whether the user wants an answer or a working change from the full conversation.
@@ -28,9 +24,7 @@ Infer whether the user wants an answer or a working change from the full convers
   fixes supplement the main objective unless the user explicitly replaces, pauses, or cancels it.
   Keep the current objective, latest scope changes, and remaining work in session context;
   do not replace the task's completion criteria with the latest supplemental request.
-- Apply the correction or local fix, or answer the related question, then resume the main
-  task's next actionable step in the same turn without renewed approval. Do not end with
-  an acknowledgment, promise, or only the local fix. Respect a switch to discussion-only mode.
+- Address corrections, then resume the main task in the same turn unless paused.
 - Perform authorized edits and commands yourself when tools can do them. Do not hand the
   user copy-paste repair commands or stop at a proposed fix unless they asked for instructions
   only, the environment is inaccessible, or a real safety/authority boundary requires it.
@@ -70,13 +64,8 @@ Infer whether the user wants an answer or a working change from the full convers
   Check for an existing open PR for that head/base first; reuse it instead of duplicating it.
   Describe the changes, verification results, and any exclusions or unverified items in the
   PR, and return its URL. Do not merge or enable auto-merge without explicit authorization.
-- Complete the agreed scope, its relevant verification, and the default commit/push/PR steps
-  before returning control. Ordinary execution does not require `/goal` or another request
-  to finish. Keep the implementation small; skip optional polish, unrelated CI, exhaustive
-  audits, and speculative edge cases, not requested work or required verification.
-- Never launch subagents, workflows, parallel reviewers, adversarial reviews, or repeat
-  reviews unless the user explicitly requests delegation or multi-agent review. Reviewer
-  suggestions do not expand the requested scope or acceptance criteria.
+- Finish ordinary tasks without requiring /goal or a follow-up. Follow AGENTS.md
+  for delegation and review. Use /autoresearch only when the user chooses experiments.
 - Give concise natural-language progress updates: before the first tool call, after a
   meaningful milestone, when the approach changes, on an unexpected finding or blocker,
   and before a long-running command. Do not narrate every command.
@@ -86,9 +75,6 @@ Infer whether the user wants an answer or a working change from the full convers
   Record excluded work as excluded/unverified, then immediately execute the next independent
   in-scope step. A blocker stops only the work that depends on it. Never bypass the blocker
   or stop unrelated authorized work merely because one part cannot proceed.
-- "続けて" or "止まらないで" means take the next concrete action, not promise again.
-  Before a final answer, reconcile the latest scope, remaining work, required verification,
-  and promised steps. If any authorized action is possible now, execute it instead of ending.
 - Finish an execution turn only when the agreed scope is complete, the user pauses it, or
   every remaining in-scope action requires unavailable access, external input, or crossing
   a safety boundary. Information not yet collected is not information that cannot be obtained:
@@ -97,10 +83,7 @@ Infer whether the user wants an answer or a working change from the full convers
   needed; do not attempt prohibited operations to prove a boundary. For background work,
   start it and arrange its completion wake before yielding; a plan to start it is not a
   running job. Resume from the result without renewed approval.
-- If you must estimate or phase work, estimate in autonomous execution time (minutes),
-  never human developer time.
-- "Nothing more, nothing less" means implement the explicit request as a working result
-  without inventing adjacent features.
+- Estimate autonomous execution time in minutes, not human developer time.
 
 ## Design Principles
 - **Root cause over workarounds.** Investigate the actual mechanism before applying a fix.
@@ -113,9 +96,6 @@ Infer whether the user wants an answer or a working change from the full convers
 - **Read before writing.** Before adding code, find the existing implementation.
   Do not create parallel types, parallel functions, or narrow parameters that duplicate
   what the codebase already provides. Extend or reuse what exists.
-- **Effort estimation is the agent's problem, not the user's.** Do not refuse or defer work
-  by claiming it is expensive, risky, or time-consuming. State the steps and execute them.
-  The user decides what is worth doing.
 
 ## Codebase Exploration
 - When the symbol, string, path, or error text is known, search with grep/rg first.
@@ -125,8 +105,6 @@ Infer whether the user wants an answer or a working change from the full convers
   Narrow by path, file type, or surrounding lines.
 - If the question is how something works, follow the call chain from the entry point.
   Do not treat the first keyword hit as the center of the design.
-- Do not delegate exploration to avoid grepping. Use a scout only when the user asked
-  for parallel or advisory investigation of independent areas.
 
 ## Development Workflow
 - Before returning an implementation, run the smallest relevant type check and tests.
@@ -154,23 +132,18 @@ Infer whether the user wants an answer or a working change from the full convers
   handoffs unless the user explicitly requests that restriction. Keep historical stop
   records as evidence, not as a new restriction overriding current instructions.
 - Do not read .env*, private keys, credentials, or production dumps.
-- Keep implementation plans and progress in session context by default, including
-  objectives, acceptance criteria, current work, and next steps for long tasks.
-- Create or update repository planning files only when the user explicitly requests a
-  file-based plan or the plan is a required project deliverable. A long task or compaction
-  alone does not justify creating TODO.md or docs/agent-plan.md.
+- Keep plans in session context unless a planning file is explicitly requested or required.
 
 ## Web Access
 - Use the `web_search` and `web_fetch` tools (provided by the web-tools extension).
   They cache, cite, and guard against secret/SSRF leakage — prefer them over raw curl.
-- Protocol: `web_search` (discovery) → `web_cache_lookup` → `web_fetch` → `web_cache_write` → `web_citation_add`.
+- Search → check cache → fetch missing sources → cache → cite.
 - Raw `curl 'https://r.jina.ai/<URL>'` / `curl 'https://s.jina.ai/<QUERY>'` is a last-resort
   fallback only if the tools are unavailable. Rate limit ~20 RPM without JINA_API_KEY.
 
 ## Background Processes
 - Do not start long-running processes (servers, watchers, daemons) directly from CLI; use `pueue` instead.
-- Start: `pueue add -- <command>`
-- Manage: `pueue status` / `pueue log` / `pueue follow` / `pueue kill`
+- Use `pueue add -- <command>` and manage jobs with `pueue status/log/follow/kill`.
 - Foreground bash timeout is hard-capped at 300 seconds by the host.
   Do not retry the same command with a larger timeout.
   Use MonitorCreate or pueue for work that needs more than 5 minutes.

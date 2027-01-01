@@ -169,13 +169,15 @@ type SearxngHit = { text: string; resultCount: number };
 
 function searxngSearch(query: string, num: number): SearxngHit | null {
   // Restrict to engines that still answer; CAPTCHA/429 engines are also
-  // dropped in SearXNG settings.yml. Empty results still count as success.
+  // dropped in SearXNG settings.yml. Filter before applying the result limit.
+  const sites = Array.from(query.matchAll(/(?:^|\s)site:([\w.-]+)/gi), m => m[1].toLowerCase());
+  const github = sites.length === 1 && sites[0] === "github.com";
+  const keywords = query.replace(/(?:^|\s)site:\S+/gi, " ").trim();
   const params = new URLSearchParams({
-    q: query,
+    q: github ? keywords : query,
     format: "json",
-    language: "en",
-    categories: "general,it,science,repos,q&a",
-    engines: "bing,yep,wikipedia,github,stackoverflow,mdn,huggingface,arxiv",
+    language: /[ぁ-んァ-ン一-龯]/.test(query) ? "ja" : "en",
+    engines: github ? "github" : "bing,yep,wikipedia,github,stackoverflow,mdn,huggingface,arxiv",
   });
   const url = `${SEARXNG_URL}/search?${params.toString()}`;
   const result = curl(["-fsSL", "--max-time", "8", url], { timeout: 9000 });
@@ -183,9 +185,18 @@ function searxngSearch(query: string, num: number): SearxngHit | null {
   try {
     const data = JSON.parse(result);
     if (!Array.isArray(data.results)) return null;
-    const results = data.results.slice(0, num);
+    const terms = [...new Set(keywords.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])];
+    const results = data.results.filter((hit: { url?: string; title?: string; content?: string }) => {
+      if (!hit?.url || !URL.canParse(hit.url)) return false;
+      const { hostname, protocol } = new URL(hit.url);
+      if (protocol !== "https:" && protocol !== "http:") return false;
+      if (sites.length && !sites.some(site => hostname === site || hostname.endsWith("." + site))) return false;
+      const summary = `${hit.title ?? ""} ${hit.content ?? ""} ${hit.url}`.toLowerCase();
+      return terms.filter(term => summary.includes(term)).length >= Math.min(2, terms.length);
+    }).slice(0, num);
+    if (!results.length) return null;
     const unresponsive = Array.isArray(data.unresponsive_engines) ? data.unresponsive_engines : [];
-    const body = results.length > 0 ? JSON.stringify(results, null, 2) : "No results.";
+    const body = JSON.stringify(results, null, 2);
     const note = unresponsive.length > 0
       ? `\n\nUnresponsive engines: ${JSON.stringify(unresponsive)}`
       : "";
@@ -266,24 +277,23 @@ export default function (pi: ExtensionAPI) {
         };
       }
 
-      onUpdate?.({ content: [{ type: "text", text: `🔍 Searching: ${trimmedQuery.slice(0, 100)}...` }] });
+      onUpdate?.({ details: {}, content: [{ type: "text", text: `🔍 Searching: ${trimmedQuery.slice(0, 100)}...` }] });
 
-      // Try SearXNG first. Empty result sets are valid; only transport/parse
-      // failure falls through to Jina.
+      // Fall back on failure or when no usable local result remains.
       const searxng = searxngSearch(trimmedQuery, n);
       let result: string | null = searxng?.text ?? null;
       let resultCount = searxng?.resultCount ?? 0;
       let backend = "searxng";
 
       if (!searxng) {
-        onUpdate?.({ content: [{ type: "text", text: "SearXNG unavailable, trying Jina AI Search..." }] });
+        onUpdate?.({ details: {}, content: [{ type: "text", text: "No usable SearXNG results, trying Jina AI Search..." }] });
         result = jinaSearch(trimmedQuery);
         backend = "jina";
         resultCount = (result?.match(/https?:\/\//g) || []).length;
       }
 
       if (!result) {
-        const msg = "All search backends failed (SearXNG not running, Jina AI unavailable). Start SearXNG: `docker compose -f ~/dotfiles/common/pi/services/docker-compose.searxng.yml up -d` or set JINA_API_KEY.";
+        const msg = "No usable SearXNG results and Jina Search unavailable. Try a more specific query or check the search backends.";
         logAudit("web_search_failed", trimmedQuery, msg);
         return {
           content: [{ type: "text", text: `❌ ${msg}` }],
@@ -350,14 +360,14 @@ export default function (pi: ExtensionAPI) {
         };
       }
 
-      onUpdate?.({ content: [{ type: "text", text: `📥 Fetching: ${url.slice(0, 80)}...` }] });
+      onUpdate?.({ details: {}, content: [{ type: "text", text: `📥 Fetching: ${url.slice(0, 80)}...` }] });
 
       // Try Jina Reader first
       let content = jinaFetch(url);
       let backend = "jina";
 
       if (!content) {
-        onUpdate?.({ content: [{ type: "text", text: "Jina Reader unavailable, trying raw fetch..." }] });
+        onUpdate?.({ details: {}, content: [{ type: "text", text: "Jina Reader unavailable, trying raw fetch..." }] });
         content = rawFetch(url);
         backend = "raw";
       }
@@ -412,7 +422,7 @@ export default function (pi: ExtensionAPI) {
       if (!existsSync(cacheFile)) {
         return {
           content: [{ type: "text", text: `Cache miss: "${url.slice(0, 100)}" not in cache.` }],
-          details: { cached: false, url: url.slice(0, 200) },
+          details: { cached: false, url: url.slice(0, 200), ageHours: undefined as number | undefined },
         };
       }
 
@@ -507,7 +517,7 @@ export default function (pi: ExtensionAPI) {
       if (!existsSync(CITATIONS_FILE)) {
         return {
           content: [{ type: "text", text: "No citations recorded yet." }],
-          details: { citations: [] },
+          details: { count: 0, citations: [] as unknown[] },
         };
       }
 
