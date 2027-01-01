@@ -222,6 +222,8 @@ command ownershipは `/btw`・`/sessions`・`/review`・`/handoff` がagent-exte
 - `/autoresearch` 単独はヘルプ。使うときだけ、例として専用の作業場所で `/autoresearch zshの起動中央値を改善。既存テストを維持し5試行まで` のように目標を渡す。既存の `.auto/prompt.md` があれば再開扱い。実験はファイル変更やコミットを伴い得る。
 - `/autoresearch pause` は中断、`resume` は再開、`finalize` は終了処理。`off` は既存の実験がある場合は一時停止で、履歴を消さない。
 
+CI と `dots check` では `scripts/test-pi-statusline.sh` が画面幅ごとの描画結果を検証する。権限判定は `scripts/test-pi-permission-gate.sh` で独立して確認する。
+
 ### 表示を簡潔にする
 
 独自UI導入前の標準設定では思考ブロックを隠し、起動ヘッダーを省略し、`/tree` はツール結果を除外して開く。必要な詳細だけをキーバインドで表示する。
