@@ -50,6 +50,7 @@ const theme = {
 
 registerStatusline({
   registerCommand: (name, options) => commands.set(name, options),
+  getSessionName: () => "refresh",
   getThinkingLevel: () => "high",
   on(event, handler) {
     const list = handlers.get(event) ?? [];
@@ -60,6 +61,7 @@ registerStatusline({
 
 const ctx = {
   hasUI: true,
+  hasPendingMessages: () => true,
   cwd: `${tmp}/home/dotfiles`,
   sessionManager: { getBranch: () => assert.fail("Token history must not be collected") },
   getContextUsage: () => ({ tokens: 42000, contextWindow: 100000, percent: contextPercent }),
@@ -71,7 +73,7 @@ const ctx = {
     getEditorComponent: () => editorFactory,
     setEditorComponent: (factory) => { editorFactory = factory; },
     setWorkingIndicator: () => {},
-    setTitle: () => {},
+    setTitle: (title) => assert(title.endsWith("· refresh")),
     setStatus: (key, value) => value === undefined ? statuses.delete(key) : statuses.set(key, value),
     custom: async (factory) => { overlay = factory({}, theme, {}, () => {}); },
     notify: () => {},
@@ -94,26 +96,28 @@ await emit("session_start");
 await emit("agent_start");
 await emit("tool_execution_start", { toolName: "bash" });
 const component = footer();
-const baseline = compactText(component.render(160));
-for (const width of [160, 100, 90, 89, 80, 64, 63, 60, 40]) {
+for (const width of [160, 120, 100, 80, 64, 50, 40]) {
   const lines = component.render(width);
-  assert(lines.every((line) => visibleWidth(line) <= width), `${width} column render overflowed`);
-  assert.equal(compactText(lines), baseline, `${width} columns changed displayed information`);
-  assert(!removed.test(text(lines)), `${width} columns show removed telemetry`);
-  for (const expected of ["~/dotfiles", "STASHED", "notice-5", "main", "gpt-5.6-sol", "42%", "bash", "Esc stop", "Enter steer"]) {
-    assert(text(lines).includes(expected), `${width} columns omitted ${expected}`);
-  }
+  assert.equal(lines.length, 1);
+  assert(visibleWidth(lines[0]) <= width);
+  assert(!removed.test(text(lines)));
+  for (const expected of ["main", "sol", "42%"]) assert(text(lines).includes(expected));
+  assert.equal(text(lines).includes("stash"), width >= 80);
+  assert.equal(text(lines).includes("high"), width >= 50);
 }
-assert.equal(headerFactory({}, theme).render(40).length, 2);
-const editorText = text(editorFactory({}, {}, {}).render(80));
-assert(editorText.includes("THINK high"));
-assert(editorText.includes("42%"));
-assert(!editorText.includes("CTX"));
-
+assert.equal(headerFactory({}, theme).render(40).length, 1);
+const editor = editorFactory({}, {}, {});
+assert(text(editor.render(80)).includes("TOOL · bash"));
+assert(!text(editor.render(80)).includes("42%"));
+await emit("session_compact");
+assert(text(editor.render(80)).includes("compacted"));
+statuses.set("alert", "approval required");
+assert.equal(component.render(80).length, 2);
+statuses.delete("alert");
 branch = "feature/日本語の長いブランチ名-".repeat(4);
-const longBaseline = compactText(component.render(200));
 for (const width of [40, 64, 100]) {
-  assert.equal(compactText(component.render(width)), longBaseline);
+  assert(visibleWidth(component.render(width)[0]) <= width);
+  assert(text(component.render(width)).includes("42%"));
 }
 for (const width of [0, 1, 2, 10]) {
   assert(component.render(width).every((line) => visibleWidth(line) <= width));
@@ -121,7 +125,7 @@ for (const width of [0, 1, 2, 10]) {
 branch = "main";
 
 await emit("tool_execution_end");
-assert(text(component.render(80)).includes("RUN"));
+assert(text(editor.render(80)).includes("RUN"));
 await emit("agent_settled");
 assert(!text(component.render(80)).includes("Esc stop"));
 for (const [percent, color] of [[42, 32], [75, 33], [90, 31]]) {
@@ -137,10 +141,25 @@ assert(!removed.test(text(overlay.render())));
 assert(text(overlay.render()).includes("running 1 · queued 1"));
 assert.equal(statuses.get("pi-permission-system"), "yolo", "Hiding badges must not change extension state");
 assert(statuses.has("ponytail") && statuses.has("extmgr"));
+assert(text(overlay.render()).includes("not configured"));
+assert(text(overlay.render()).includes("pending"));
+let inserted;
+await commands.get("status").handler("files", {
+  ...ctx,
+  sessionManager: { getBranch: () => [
+    { type: "message", message: { role: "assistant", content: ["one", "two"].map(id =>
+      ({ type: "toolCall", id, name: "read", arguments: { path: id } })) } },
+    { type: "message", message: { role: "toolResult", toolCallId: "one", isError: false } },
+    { type: "message", message: { role: "toolResult", toolCallId: "two", isError: true } },
+  ] },
+  ui: { ...ctx.ui, select: async (_, paths) => { assert.deepEqual(paths, ["one"]); return paths[0]; },
+    pasteToEditor: path => { inserted = path; } },
+});
+assert.equal(inserted, "one");
 
 for (const mode of ["minimal", "compact", "balanced", "detailed", "legacy", "on"]) {
   await commands.get("statusline").handler(mode, ctx);
-  assert.equal(compactText(footer().render(40)), compactText(component.render(160)));
+  assert.equal(compactText(footer().render(40)), compactText(component.render(40)));
 }
 await commands.get("statusline").handler("off", ctx);
 assert.deepEqual(footer().render(80), [], "Off must hide the footer, not restore built-in telemetry");
@@ -157,5 +176,5 @@ for (const key of ["hasUI", "ui", "cwd"]) {
 await new Promise(resolve => setImmediate(resolve));
 assert(!existsSync(`${tmp}/home/ai-usage-called`), "Cursor usage must not be queried");
 
-console.log("OK: statusline preserves information across widths, hides unwanted telemetry, and keeps run controls/context colors");
+console.log("OK: statusline adapts to terminal width, hides unwanted telemetry, and keeps run controls/context colors");
 JS

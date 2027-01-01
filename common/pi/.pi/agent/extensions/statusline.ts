@@ -1,5 +1,4 @@
 // Pi UI shell: one owner for header, composer, footer, working indicator, and tab title.
-// Shows the same essential session information at every terminal width.
 
 import {
   CustomEditor,
@@ -12,7 +11,6 @@ import {
   matchesKey,
   truncateToWidth,
   visibleWidth,
-  wrapTextWithAnsi,
   type Focusable,
 } from "@earendil-works/pi-tui";
 import { execSync } from "node:child_process";
@@ -43,6 +41,11 @@ let dirtyState = false;
 let lastDirtyCheck = 0;
 let currentTool = "";
 let running = false;
+let startedAt = 0;
+let compacted = false;
+let branchName = "";
+let fastModels: string[] = [];
+let scopeWarning = "";
 let latestStatuses: string[] = [];
 let agentStatus = { running: 0, queued: 0 };
 
@@ -120,19 +123,12 @@ function fitBorder(left: string, right: string, width: number, paint: (text: str
   return paint("─") + lhs + paint("─".repeat(Math.max(1, width - visibleWidth(lhs) - visibleWidth(rhs) - 2))) + rhs + paint("─");
 }
 
-function contextLabel(ctx: ExtensionContext): string {
-  const usage = ctx.getContextUsage();
-  return usage?.percent === null || usage?.percent === undefined ? "?" : `${Math.round(usage.percent)}%`;
-}
-
-function installHeader(ctx: ExtensionContext): void {
+function installHeader(pi: ExtensionAPI, ctx: ExtensionContext): void {
   ctx.ui.setHeader((_tui, theme) => ({
     render(width: number): string[] {
       const mark = theme.bold(theme.fg("accent", "π"));
-      const title = theme.bold(theme.fg("text", "CODING SHELL"));
-      const meta = theme.fg("muted", `${ctx.model?.id ?? "no-model"} · ${formatCwd(ctx.cwd)}`);
-      const first = balanceLine(` ${mark}  ${title}`, theme.fg("dim", `v${VERSION}`), width);
-      return [first, truncateToWidth(` ${theme.fg("dim", "╰─")} ${meta}`, width)];
+      const title = theme.bold(theme.fg("text", pi.getSessionName() || basename(ctx.cwd)));
+      return [balanceLine(` ${mark}  ${title}`, theme.fg("dim", `v${VERSION}`), width)];
     },
     invalidate() {},
   }));
@@ -145,17 +141,18 @@ function installEditor(pi: ExtensionAPI, ctx: ExtensionContext): void {
   const factory: ShellEditorFactory = (tui, editorTheme, keybindings) => {
     const editor = existing
       ? existing(tui, editorTheme, keybindings)
-      : new CustomEditor(tui, editorTheme, keybindings, { paddingX: 0 });
+      : new CustomEditor(tui, editorTheme, keybindings, { paddingX: 1 });
     const render = editor.render.bind(editor);
     editor.render = (width) => {
-      const lines = render(width);
+      const lines = [...render(width)];
       if (lines.length < 2) return lines;
       const theme = ctx.ui.theme;
-      const state = currentTool ? ` TOOL · ${currentTool} ` : running ? " RUN " : " ASK ";
-      const stateColor = currentTool ? "warning" : running ? "accent" : "success";
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      const state = currentTool ? ` TOOL · ${currentTool} · ${elapsed}s ` : running ? " RUN " : " ASK ";
+      const stateColor = running ? "accent" : "muted";
       const topLeft = theme.bold(theme.fg(stateColor, state));
-      const topRight = theme.fg("dim", ` THINK ${pi.getThinkingLevel()} `);
-      const bottomLeft = theme.fg("muted", ` ${ctx.model?.id ?? "no-model"} · ${contextLabel(ctx)} `);
+      const topRight = theme.fg("dim", running ? " Esc stop · Enter steer · Alt+J queue " : "");
+      const bottomLeft = compacted ? theme.fg("warning", " compacted ") : "";
       const bottomRight = theme.fg("dim", " /status ");
       lines[0] = fitBorder(topLeft, topRight, width, (text) => theme.fg(stateColor, text));
       lines[lines.length - 1] = fitBorder(bottomLeft, bottomRight, width, (text) => theme.fg("border", text));
@@ -215,7 +212,7 @@ export default function (pi: ExtensionAPI) {
 
   function setTabTitle(ctx: ExtensionContext, state: string): void {
     if (closed || !ctx.hasUI) return;
-    ctx.ui.setTitle(`π ${state} · ${basename(ctx.cwd)}`);
+    ctx.ui.setTitle(`π ${state} · ${pi.getSessionName() || basename(ctx.cwd)}`);
   }
 
   pi.registerCommand("statusline", {
@@ -234,19 +231,45 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       saveMode(mode);
-      installFooter(ctx);
+      installFooter(pi, ctx);
       ctx.ui.notify(`Statusline: ${mode}`, "info");
     },
   });
 
   pi.registerCommand("status", {
-    description: "Show Pi session information",
-    handler: async (_args, ctx) => {
+    description: "Show session information or pick a previously read file (/status files)",
+    handler: async (args, ctx) => {
+      if (args.trim() === "files") {
+        const reads = new Map<string, string>();
+        const paths = new Set<string>();
+        for (const entry of ctx.sessionManager.getBranch()) {
+          if (entry.type !== "message") continue;
+          const msg = entry.message;
+          if (msg.role === "assistant") {
+            for (const block of msg.content) {
+              if (block.type === "toolCall" && block.name === "read" && typeof block.arguments.path === "string") {
+                reads.set(block.id, block.arguments.path);
+              }
+            }
+          } else if (msg.role === "toolResult" && !msg.isError) {
+            const path = reads.get(msg.toolCallId);
+            if (path) paths.add(path);
+          }
+        }
+        if (!paths.size) return ctx.ui.notify("No files read on this branch", "info");
+        const path = await ctx.ui.select("Read files · insert path", [...paths].reverse());
+        if (path) ctx.ui.pasteToEditor(path);
+        return;
+      }
       refreshSnapshot();
       const usage = ctx.getContextUsage();
       await ctx.ui.custom<void>(
         (_tui, theme, _keybindings, done) => new StatusOverlay(theme, [
           ["PROJECT", `${formatCwd(ctx.cwd)}${dirtyState ? "  *dirty" : ""}`],
+          ["BRANCH", branchName],
+          ["FAST", fastModels.includes(`${ctx.model?.provider}/${ctx.model?.id}`) ? "supported · /fast" : "not configured"],
+          ["QUEUE", ctx.hasPendingMessages() ? "pending" : "empty"],
+          ...(scopeWarning ? [["CONFIG", scopeWarning] as [string, string]] : []),
           ["MODEL", `${ctx.model?.provider ?? "—"}/${ctx.model?.id ?? "—"} · THINK ${pi.getThinkingLevel()}`],
           ["CONTEXT", usage?.percent == null ? "unknown" : `${usage.percent.toFixed(1)}% / ${formatTokens(usage.contextWindow ?? 0)}`],
           ["AGENTS", `running ${agentStatus.running} · queued ${agentStatus.queued}`],
@@ -258,6 +281,18 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("session_start", async (_event, ctx) => {
+    closed = false;
+    compacted = false;
+    running = false;
+    currentTool = "";
+    const dir = join(homedir(), ".pi", "agent");
+    try {
+      fastModels = JSON.parse(readFileSync(join(dir, "extensions/pi-better-openai.json"), "utf8")).supportedModels ?? [];
+      const { defaultProvider, defaultModel, enabledModels } = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
+      const id = `${defaultProvider}/${defaultModel}`;
+      scopeWarning = enabledModels?.length && !enabledModels.includes(id) && !enabledModels.some((p: string) => p.includes("*"))
+        ? `${id} outside user model scope` : "";
+    } catch { /* Optional user configuration. */ }
     refreshSnapshot();
     installShell(pi, ctx);
     setTabTitle(ctx, dirtyState ? "●" : "READY");
@@ -272,29 +307,31 @@ export default function (pi: ExtensionAPI) {
     });
   });
 
+  pi.on("session_info_changed", (_event, ctx) => {
+    setTabTitle(ctx, currentTool || (running ? "RUN" : dirtyState ? "●" : "READY"));
+  });
+  pi.on("session_compact", () => { compacted = true; });
   pi.on("agent_start", async (_event, ctx) => {
     running = true;
     currentTool = "";
-    ctx.ui.setStatus("run-control", "RUN · Esc stop · Enter steer");
+    compacted = false;
     setTabTitle(ctx, "RUN");
   });
 
   pi.on("tool_execution_start", async (event, ctx) => {
     currentTool = event.toolName;
-    ctx.ui.setStatus("run-control", `${event.toolName} · Esc stop · Enter steer`);
+    startedAt = Date.now();
     setTabTitle(ctx, event.toolName);
   });
 
   pi.on("tool_execution_end", async (_event, ctx) => {
     currentTool = "";
-    ctx.ui.setStatus("run-control", "RUN · Esc stop · Enter steer");
     setTabTitle(ctx, "RUN");
   });
 
   pi.on("agent_settled", async (_event, ctx) => {
     running = false;
     currentTool = "";
-    ctx.ui.setStatus("run-control", undefined);
     dirtyState = checkGitDirty();
     lastDirtyCheck = Date.now();
     setTabTitle(ctx, dirtyState ? "●" : "✓");
@@ -305,23 +342,25 @@ export default function (pi: ExtensionAPI) {
 
 function installShell(pi: ExtensionAPI, ctx: ExtensionContext): void {
   if (!ctx.hasUI) return;
-  installHeader(ctx);
+  installHeader(pi, ctx);
   installEditor(pi, ctx);
   ctx.ui.setWorkingIndicator({
     frames: ["·π·", "∙π∙", "•π•", "✦π✦", "•π•", "∙π∙"].map((frame) => ctx.ui.theme.fg("accent", frame)),
     intervalMs: 180,
   });
-  installFooter(ctx);
+  installFooter(pi, ctx);
 }
 
-function installFooter(ctx: ExtensionContext): void {
+function installFooter(pi: ExtensionAPI, ctx: ExtensionContext): void {
   ctx.ui.setFooter((tui, theme, footerData) => {
     const unsubscribe = footerData.onBranchChange(() => tui.requestRender());
     return {
       dispose: unsubscribe,
       invalidate() {},
       render(width: number): string[] {
-        latestStatuses = [...footerData.getExtensionStatuses()]
+        branchName = footerData.getGitBranch() ?? "";
+        const statuses = footerData.getExtensionStatuses();
+        latestStatuses = [...statuses]
           .filter(([key]) => !HIDDEN_STATUSES.has(key))
           .map(([, value]) => cleanStatus(value)).filter(Boolean);
         if (mode === "off" || width <= 0) return [];
@@ -334,15 +373,29 @@ function installFooter(ctx: ExtensionContext): void {
         const minor = theme.fg("dim", " · ");
         const gauge = `${theme.fg(gaugeColor, "█".repeat(filled))}${theme.fg("dim", "░".repeat(gaugeWidth - filled))} ${theme.fg(gaugeColor, usedPct == null ? "?" : `${Math.round(usedPct)}%`)}`;
 
-        const statusText = latestStatuses.map((status) => theme.fg(/error|fail|blocked/i.test(status) ? "error" : /run|work|pending/i.test(status) ? "warning" : "muted", status)).join(minor);
-        const branch = footerData.getGitBranch();
-        const branchText = branch ? theme.fg(dirtyState ? "warning" : "border", `${branch}${dirtyState ? "*" : ""}`) : "";
-        const model = theme.fg("customMessageLabel", ctx.model?.id ?? "no-model");
-        const path = theme.fg("dim", formatCwd(ctx.cwd));
-        return [statusText, [path, branchText, model, gauge].filter(Boolean).join(minor)]
-          .filter(Boolean)
-          .flatMap((line) => wrapTextWithAnsi(line, width))
-          .map((line) => truncateToWidth(line, width, ""));
+        const id = ctx.model?.id ?? "no-model";
+        const model = width >= 120 ? id : id.replace(/^gpt-[\d.]+-/, "");
+        const activity = [
+          ctx.hasPendingMessages() && "queued",
+          statuses.has("stash") && "stash",
+          statuses.has("better-openai") && "fast",
+          agentStatus.running && `${agentStatus.running} running`,
+          agentStatus.queued && `${agentStatus.queued} queued`,
+        ].filter(Boolean).join(" · ");
+        const pct = theme.fg(gaugeColor, usedPct == null ? "?" : `${Math.round(usedPct)}%`);
+        const core = [
+          theme.fg("customMessageLabel", truncateToWidth(model, Math.max(1, Math.floor(width / 3)))),
+          width >= 50 && pi.getThinkingLevel(),
+          width >= 80 ? gauge : pct,
+        ].filter(Boolean).join(minor);
+        const right = width >= 80 && activity && visibleWidth(activity + minor + core) <= width - 15
+          ? theme.fg("muted", activity) + minor + core : core;
+        const branch = branchName || basename(ctx.cwd);
+        const path = width >= 120 && branchName ? theme.fg("dim", basename(ctx.cwd)) + minor : "";
+        const left = theme.fg(dirtyState ? "warning" : "border", (dirtyState ? "*" : "") + branch);
+        const line = balanceLine(visibleWidth(path + left + right) + 3 <= width ? path + left : left, right, width);
+        const alerts = latestStatuses.filter(s => /\b(error|failed|blocked|approval required|waiting for input)\b/i.test(s));
+        return alerts.length ? [theme.fg("warning", truncateToWidth(alerts.join(" · "), width)), line] : [line];
       },
     };
   });

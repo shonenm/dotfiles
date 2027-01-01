@@ -1,5 +1,5 @@
 {
-  "defaultProvider": "openai-codex",
+  "defaultProvider": "openai",
   "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "low",
   "subagents": {
@@ -15,10 +15,13 @@
     }
   },
   "enabledModels": [
-    "openai/*",
-    "cursor-agent/*",
-    "opencode-go/*",
-    "xai/*"
+    "openai/gpt-6.3-astra",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6-luna",
+    "cursor-agent/composer-2.5",
+    "cursor-agent/composer-2.5-fast",
+    "opencode-go/kimi-k3.1-pro",
+    "xai/grok-4.6"
   ],
   "hideThinkingBlock": true,
   "theme": "tokyonight-high-contrast",
@@ -26,9 +29,10 @@
   "collapseChangelog": true,
   "doubleEscapeAction": "tree",
   "treeFilterMode": "no-tools",
-  "editorPaddingX": 0,
+  "fullscreenExitOutput": "resume-hint",
+  "editorPaddingX": 1,
   "outputPad": 0,
-  "autocompleteMaxVisible": 5,
+  "autocompleteMaxVisible": 8,
   "showHardwareCursor": false,
   "enableInstallTelemetry": true,
   "shellCommandPrefix": "shopt -s expand_aliases 2>/dev/null\neval \"$(grep '^alias [^-]' ~/.zshrc.common 2>/dev/null)\"",
@@ -74,6 +78,7 @@
     "anthropicExtraUsage": true
   },
   "markdown": {
+    "mermaid": "final",
     "codeBlockIndent": "  "
   },
   "enableSkillCommands": true,
@@ -97,23 +102,10 @@
     "npm:pi-remote-control@1.0.7",
     "npm:pi-cursor-agent",
     "npm:pi-permission-system",
-    {
-      "source": "npm:pi-open-tui",
-      "extensions": [
-        "!extensions/open-tui/index.ts"
-      ]
-    },
     "npm:awesome-pi-themes",
     "npm:pi-studio",
-    "npm:pi-mermaid",
     "git:github.com/kostyay/pi-k-excalidraw",
     "npm:pi-extmgr",
-    {
-      "source": "npm:pi-beautiful-tui",
-      "extensions": [
-        "!index.ts"
-      ]
-    },
     {
       "source": "git:github.com/meirm/pi-agent-extensions@2f5590301150411c56ffc3cd42e9934dfeaa1511",
       "extensions": [
@@ -121,12 +113,6 @@
         "!extensions/whimsical/index.ts",
         "!extensions/workflow/index.ts",
         "!extensions/loop/index.ts"
-      ]
-    },
-    {
-      "source": "npm:pi-system-theme",
-      "extensions": [
-        "!index.ts"
       ]
     },
     {
@@ -143,7 +129,8 @@
       "prompts": []
     },
     "git:github.com/shrimpwtf/oh-my-pstack",
-    "npm:pi-better-openai@0.1.22"
+    "npm:pi-better-openai@0.1.22",
+    "npm:pi-autoresearch@2.4.0"
   ],
   "lastChangelogVersion": "1.10.0",
   "deviceId": "21e11a44-42bf-49de-8774-3d4ac2fc9523",

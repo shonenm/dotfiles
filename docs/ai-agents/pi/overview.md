@@ -2,7 +2,7 @@
 
 > **由来:** **Upstream** pi本体・provider / **Plugin** settings.json導入package / **Configuration** settings・AGENTS.md・テーマ / **Custom** extensions / **Local patch** `scripts/patch-pi-tui.sh` / `scripts/patch-pi-cursor-agent.sh`（[区分](../../provenance.md#区分)）
 
-[pi](https://pi.dev/) はミニマルな terminal coding harness。MCPは標準機能、sub-agents / permission popup / plan mode はCLI extensions と skills で組み立てる。dotfiles では Cursor Agent を Pi 上の主推論経路にし、Pi は UI / 権限 / session / 追加 tool のホストに寄せる。[pi-cursor-agent](https://www.npmjs.com/package/pi-cursor-agent) に host overlay を当て、xAI の Grok と Codex（subagent）も使える。`enabledModels` は `openai/*`、`cursor-agent/*`、`opencode-go/*`、`xai/*`。
+[pi](https://pi.dev/) はミニマルな terminal coding harness。MCPは標準機能、sub-agents / permission popup / plan mode はCLI extensions と skills で組み立てる。既定は OpenAI。Cursor Agent も同じ Pi の UI / 権限 / session / tool で切り替えて使う。[pi-cursor-agent](https://www.npmjs.com/package/pi-cursor-agent) に host overlay を当て、xAI の Grok と Codex（subagent）も使える。`enabledModels` は `openai/*`、`cursor-agent/*`、`opencode-go/*`、`xai/*`。
 
 ## 構成
 
@@ -83,12 +83,13 @@ pi 1.2 以降、旧 `openai-codex` プロバイダは「OpenAI Codex (legacy)」
 サブスクリプションのおすすめ組合せ:
 
 - **Codex ($20 or $100/月)** をメイン
-  - `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-6-luna` 等
-- **Cursor Pro/Team** — pi ハーネス内で Composer / Claude / GPT 等を使う場合
-  - `/model cursor-agent/composer-2-fast` 等 (`enabledModels`: `cursor-agent/*`)
-- **xAI / Grok** — `xai/grok-4.6` 等 (`enabledModels`: `xai/*`)
-- **opencode go** — Kimi / GLM / MiniMax / Qwen / DeepSeek 等のオープンモデル (`enabledModels`: `opencode-go/*`)。利用するモデルは現在の `/model` 一覧から選ぶ。
+  - `openai/gpt-6.3-astra`、`openai/gpt-6.2-sol`、`openai/gpt-6-luna`
+- **Cursor Pro/Team** — `cursor-agent/composer-2.5` と `composer-2.5-fast`
+- **xAI / Grok** — `xai/grok-4.6`
+- **opencode go** — `opencode-go/kimi-k3.1-pro`
 - Claude Pro/Max は pi 経由だと利用規約上 extra usage 課金になるため非推奨
+
+この7件が通常の切り替え範囲。変更は `/scoped-models` で行い、既定の provider/model を範囲に含める。範囲外だと新規起動時に先頭候補が選ばれる。
 
 ### Cursor Provider (pi-cursor-agent)
 
@@ -169,7 +170,7 @@ dotfiles の拡張により Web Research Layer が利用可能。通常はSearXN
 
 ### モデル選択を変更する
 
-新規セッションの既定は `openai-codex/gpt-6.3-astra`、thinking level（effort）は `low`。`common/pi/.pi/agent/settings.json` の `defaultProvider` / `defaultModel` / `defaultThinkingLevel` で管理する。起動時の明示指定やproject設定が優先され、既存セッションの再開時は保存済みのモデル・thinking levelが復元される。
+新規セッションの既定は `openai/gpt-6.3-astra`、thinking level（effort）は `low`。`common/pi/.pi/agent/settings.json` の `defaultProvider` / `defaultModel` / `defaultThinkingLevel` で管理する。起動時の明示指定やproject設定が優先され、既存セッションの再開時は保存済みのモデル・thinking levelが復元される。
 
 `subagent` の既定モデルは `common/pi/.pi/agent/settings.json` の `subagents.defaultModel` / `defaultThinking` / `modelScope.allow`、`workflow` は `common/pi/.pi/workflows/model-tiers.json` の全tierで管理する。`subagent` の既定は `openai-codex/gpt-6.2-sol`、`workflow` の既定は `openai/gpt-5.6-luna`。通常の呼び出しでは `model` を指定しない。変更する場合は現在のregistryに存在する `provider/model` を設定し、piを再起動する。許可リストへの追加だけではモデルは登録されず、registryへの登録も現在の認証での利用を保証しない。モデル指定なしの子起動で応答まで検証する。
 
@@ -184,30 +185,25 @@ pueue用の `delegate_agent` だけは独立しているため、必要なら `c
 `extensions/statusline.ts`がheader、composer、footer、working indicator、terminal tab titleを単一ownerとして管理する。packageを重ねて同じsurfaceを後勝ちで上書きせず、既存のprompt history editorとskill highlightをwrapして入力機能を保持する。
 `session_shutdown` 後は、遅れて完了した処理から古いセッションのタブタイトルやエディタを更新しない。
 
-- compact header: model、作業directory、Pi version
-- state composer: `ASK` / `RUN` / `TOOL`、thinking level、context、`/status`導線
-- footer: 作業directory、branch、model、context使用率、実行状態と操作案内、stash等の状態。幅が狭い場合も項目を省かず折り返す。contextの`CTX`ラベルは付けず、footerはゲージと割合、composerは割合のみ表示
-- `/status`: project、model / thinking、context、background agents、表示対象のextension statusを確認するoverlay
-- terminal tab: `READY` / `RUN` / tool名 / dirty状態
-- working indicator: Tokyo Nightのaccentに合わせたPi orbit
-
-`/statusline on|off`でfooterを表示・非表示にする。引数なしはtoggle。旧profile名（`detailed`、`balanced`、`minimal`、`compact`、`legacy`）と保存済み設定は`on`として扱い、幅によるprofile切り替えや行数上限は設けない。
+- headerとterminal title: `/name` のセッション名（未設定は作業ディレクトリ名）。headerにPi version、titleに実行状態も表示
+- composer: ASK / RUN / TOOL、ツールの経過時間、実行中の操作案内。圧縮後は次の実行開始まで compacted と表示
+- footer: 通常1行。branch / dirty、モデル、context割合は狭いpaneでも優先。50列からthinking、80列からゲージとキュー・stash・Fast・pueue委譲の状態、120列からフルモデル名と収まる場合のディレクトリ名。エラーや承認待ちなどは補助行に表示
+- `/status`: project、branch、provider/model、Fastの設定対象、キュー、context、委譲状況、extension status。ユーザー設定のモデル一覧が完全名だけの場合は既定モデルの範囲外も診断
+- `/statusline on|off` でfooterを切り替える。引数なしはtoggle。旧profile名はonとして扱う
+- 補完は最大8件、入力の左右余白は1列。fullscreen終了時は全文の代わりに再開方法を表示
 
 Cursor上限、YOLO、package数 / auto-update、TOK / COST / WEB / MCPはfooterにも`/status`にも表示しない。Cursor上限の問い合わせとtoken / cost / research統計の読み取りもstatuslineから削除している。permission、package管理、Web / MCPの機能自体は変更しない。
 
-比較用packageはinstall状態を維持するが、surface ownershipが競合する`pi-open-tui`、`pi-beautiful-tui`、`pi-system-theme`のextension entrypointはfilterする。theme collection、Pi Studio、extmgrなど、統合shellと重複しない機能は引き続き読み込む。依存宣言の警告と実際のAPI不整合は分けて判断する。upstream修正版を優先し、代替のないtoolはloaderのhost aliasと代表機能を検証して残す。tool pillsは標準ツールを再登録し、pi-subagents 0.67.0のbuiltin判定から`bash`・`edit`・`write`を除外させるため読み込まない。標準のツール表示を使い、編集権限や安全チェックは変更しない。設定変更は`/reload`または再起動で反映する。
+Pi 1.12.0 で標準Mermaidを使い、無効にしていた競合UIと旧Mermaid拡張は導入しない。独自shellは既存のeditorをwrapし、標準ツールの登録は置き換えない。更新は `pi update --self` と `scripts/patch-pi-tui.sh`、子エージェントは `pi update npm:pi-subagents`（検証版 0.91.0）。本体更新後はPiを再起動する。
 
 | Package | 状態・利用箇所 |
 | --- | --- |
-| `pi-open-tui` | install維持、UI entrypointは統合shellとの競合を避けてfilter |
+| `pi-autoresearch@2.4.0` | 明示的に選ぶベンチマーク実験。通常は実験ツール無効 |
 | `awesome-pi-themes` | theme比較用に有効 |
 | `pi-studio` | browser workspace、preview、annotationを有効。長い説明・表・HTMLは `/studio` |
-| `pi-mermaid` | 会話中の mermaid fence を TUI で ASCII 図として表示。`/pi-mermaid` で直前応答を再描画 |
 | `git:github.com/kostyay/pi-k-excalidraw` | `/excalidraw` で Glimpse 窓に手描きキャンバス。`glimpseui` は package の npm 依存 |
 | `pi-extmgr` | package管理overlayを有効 |
-| `pi-beautiful-tui` | install維持、UI entrypointはfilter |
 | `pi-agent-extensions` | 依存宣言修正PR版 `git:github.com/meirm/pi-agent-extensions@2f5590301150411c56ffc3cd42e9934dfeaa1511` を使用。ask-user / todo / control / sessions等を保持。footer / whimsical / workflow / loopは既存ownerとの競合を避けてfilter |
-| `pi-system-theme` | Tokyo Night固定と競合するためentrypointをfilter |
 | `git:github.com/tomsej/pi-ext` | sem / vcc / tool-trim / wf-gateを保持し、skillはsemのみ。重複するreview / handoff / UI等と他のskills・promptsは読み込まない。依存宣言警告は未解消だが、host aliasとsem / vccの実動作は検証済み |
 
 memory / session / todoの保存データは保持する。node_modules直書き、警告の抑制、旧piへのdowngradeは行わない。agent-extensionsは未mergeの[upstream PR #56](https://github.com/jayshah5696/pi-agent-extensions/pull/56) の内容を確認し、依存宣言・lockfile・changelogだけが変わるcommitを固定して採用する。merge / npm release後は公式sourceへ戻す。
@@ -218,6 +214,14 @@ command ownershipは `/btw`・`/sessions`・`/review`・`/handoff` がagent-exte
 
 検証は `scripts/test-pi-extension-packages.sh`。仮のHOME / agentDir / session / memory / todoだけを使い、代表toolの実行とcommand / tool / shortcut / flagの二重登録を確認する。
 
+### セッション・レビュー・実験
+
+- `/name` で命名、`/tree` で分岐（Ctrl+U はユーザー発言、Ctrl+L はラベル付き）。`/fork` は過去の依頼から、`/clone` は現在位置から別セッションを作る。ファイルは分離されない。
+- `/files` または `/diff` で write / edit の対象を開く。`/status files` は現在の分岐で成功した read のパスを一覧から入力欄に挿入する。シェル経由の変更などは Git の差分でも確認する。
+- `/review` で対象を選び、既存の会話では **Empty branch** で履歴を分離できる。`/end-review` で戻る。dotfiles では CLAUDE.md の依存・再現性・OS別経路・起動負荷を参照する。
+- `/autoresearch` 単独はヘルプ。使うときだけ、例として専用の作業場所で `/autoresearch zshの起動中央値を改善。既存テストを維持し5試行まで` のように目標を渡す。既存の `.auto/prompt.md` があれば再開扱い。実験はファイル変更やコミットを伴い得る。
+- `/autoresearch pause` は中断、`resume` は再開、`finalize` は終了処理。`off` は既存の実験がある場合は一時停止で、履歴を消さない。
+
 ### 表示を簡潔にする
 
 独自UI導入前の標準設定では思考ブロックを隠し、起動ヘッダーを省略し、`/tree` はツール結果を除外して開く。必要な詳細だけをキーバインドで表示する。
@@ -227,12 +231,12 @@ command ownershipは `/btw`・`/sessions`・`/review`・`/handoff` がagent-exte
 - `Ctrl+S`: 入力中の下書きを退避。入力欄が空の状態で再度押すと復元し、割り込み対応が終わってagentが停止した際も空欄なら自動復元する
 - `Ctrl+R`: 現在の会話ブランチのプロンプト履歴を検索。文字入力で絞り込み、`↑↓`で選択、`Enter`で入力欄へ復元（自動送信しない）。`Esc`で下書きを変えずに戻る。改行は復元時に保持し、同じ入力は最新の1件にまとめる
 - `Esc` を2回: `/tree` を開く。tree 内の `Ctrl+T` でツール結果を表示/非表示
-- 実行中は現在のtoolと`Esc/Enter`をフッターに表示（`Esc`は停止、`Enter`はsteer）
+- 実行中の `Enter` はsteer、`Alt+J` は完了後のfollow-up、`Alt+↑` はキューを入力欄へ戻す。`Shift+Enter` / `Alt+Enter` は改行。`Ctrl+G` は外部エディタ、`Ctrl+X` はコピー
 - `/statusline off`: footerを非表示（`on`で再表示）
 - `/status`: project、model / thinking、context、background agents、表示対象のextension statusをoverlayで一覧表示
 - 入力中の既知 skill 名はアクセント色でハイライトされる（`/reload` または再起動で skill 一覧を再読込）。
 - skill 本体は `/name` または `/skill:name` で展開する。`/skills` で名前一覧。Cursor モデルでは自動カタログを出さない。
-- 会話中の mermaid は `pi-mermaid` が TUI で描画する。手描き図は `/excalidraw`。ブラウザで見たい応答は `/studio`。
+- 会話中の mermaid は Pi 標準の `markdown.mermaid: final` で応答完成後に描画する。手描き図は `/excalidraw`。ブラウザで見たい応答は `/studio`。
 
 `Ctrl+S` / `Ctrl+R`はcustom extensionの`prompt-stash.ts` / `prompt-history.ts`が担当する。built-in shortcutとの競合警告を避けるため、thinking level保存・選択画面内のモデル選択保存・セッション並べ替えは`Alt+S`、セッション名変更は`Alt+R`へ`keybindings.json`で変更している。変更は`/reload`で反映される。
 
@@ -243,6 +247,8 @@ command ownershipは `/btw`・`/sessions`・`/review`・`/handoff` がagent-exte
 `common/pi/.pi/agent/extensions/permission-gate.ts`はYOLO無効時にdangerous shell commandを実行前に確認する。YOLO有効時は通常の確認を省くが、hard denyは維持する。`git add -A` / `.` / `-u`と`git commit -a`はhard denyし、taskのpath / hunkだけをstageさせる。`gh pr merge`と既定branchへのpushはYOLO有効時も確認する。
 
 ### OpenAI Fast mode
+
+既定の Astra 6.3 は固定版の対応リスト外で、`/status` では `not configured`。`/fast` の要求だけでは優先処理にならない。
 
 [pi-better-openai](https://github.com/mattleong/pi-better-openai) の公開npm版 `0.1.22` を固定して使う。設定の正本は `common/pi/.pi/agent/extensions/pi-better-openai.json`。StowによりmacOS / Linux / no-sudoで同じ設定を配置する。新規環境では `settings.json` のpackage宣言からPiが導入する。現在の環境へ明示的に導入する場合は次を実行し、Piを完全終了して再起動する。
 
