@@ -6,7 +6,6 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 ln -s "$root/common/pi/.pi/agent/extensions/permission-gate.ts" "$tmp/permission-gate.ts"
-ln -s "$root/common/pi/.pi/agent/extensions/statusline.ts" "$tmp/statusline.ts"
 
 cd "$tmp"
 node --experimental-strip-types --preserve-symlinks --input-type=module - "$tmp" <<'JS'
@@ -14,7 +13,6 @@ import assert from "node:assert/strict";
 
 const tmp = process.argv[2];
 const { isPermissionSystemYoloEnabled, getHardDenyReason, isDefaultBranchPush } = await import(`file://${tmp}/permission-gate.ts`);
-const statusline = await (await import("node:fs/promises")).readFile(`${tmp}/statusline.ts`, "utf8");
 
 delete globalThis.__piPermissionSystem;
 assert.equal(isPermissionSystemYoloEnabled(), false);
@@ -22,7 +20,6 @@ globalThis.__piPermissionSystem = { getYoloMode: () => false };
 assert.equal(isPermissionSystemYoloEnabled(), false);
 globalThis.__piPermissionSystem = { getYoloMode: () => true };
 assert.equal(isPermissionSystemYoloEnabled(), true);
-assert(statusline.includes('` THINK ${pi.getThinkingLevel()} `'));
 
 for (const command of ["git add -A", "git add .", "git add --all", "git add -u src", "git commit -am msg", "git commit -a -m msg", "git commit --all", "cd x && git add ."]) {
   assert(getHardDenyReason(command), `should deny: ${command}`);

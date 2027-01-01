@@ -32,6 +32,7 @@ scripts/test-codex-config.sh
 scripts/test-cursor-config.sh
 scripts/test-agy-config.sh
 scripts/test-pi-permission-gate.sh
+scripts/test-pi-statusline.sh
 scripts/test-pi-bash-timeout-cap.sh
 scripts/test-pi-agent-delegation.sh
 scripts/test-pi-prompt-stash.sh
