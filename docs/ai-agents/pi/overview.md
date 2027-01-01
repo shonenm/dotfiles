@@ -202,7 +202,7 @@ Pi 1.12.0 で標準Mermaidを使い、無効にしていた競合UIと旧Mermaid
 | `awesome-pi-themes` | theme比較用に有効 |
 | `pi-studio` | browser workspace、preview、annotationを有効。長い説明・表・HTMLは `/studio` |
 | `git:github.com/kostyay/pi-k-excalidraw` | `/excalidraw` で Glimpse 窓に手描きキャンバス。`glimpseui` は package の npm 依存 |
-| `pi-extmgr` | package管理overlayを有効 |
+| `pi-extmgr@0.5.0` | `/extensions` の管理画面。0.4.2 で起動時の読み込みが重かったため検証版に固定。`PI_TIMING=1 pi` で初回とキャッシュ後の module import を区別して比較する |
 | `pi-agent-extensions` | 依存宣言修正PR版 `git:github.com/meirm/pi-agent-extensions@2f5590301150411c56ffc3cd42e9934dfeaa1511` を使用。ask-user / todo / control / sessions等を保持。footer / whimsical / workflow / loopは既存ownerとの競合を避けてfilter |
 | `git:github.com/tomsej/pi-ext` | sem / vcc / tool-trim / wf-gateを保持し、skillはsemのみ。重複するreview / handoff / UI等と他のskills・promptsは読み込まない。依存宣言警告は未解消だが、host aliasとsem / vccの実動作は検証済み |
 

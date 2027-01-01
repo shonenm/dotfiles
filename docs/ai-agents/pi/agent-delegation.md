@@ -31,6 +31,8 @@
 
 ### agent-delegation.ts (custom)
 
+下記3件と `workflow.ts` の `agent_parallel` / `agent_pipeline` は `exposure: deferred`。通常の初期リクエストには定義を含めず、委譲を依頼されたときに `tool_search` で名前を指定して次のリクエストから使う。MCPの接続状態に依存しないよう `defaultTools` に `+tool_search` を追加する。`subagent` は従来どおり直接使える。
+
 | Tool | 用途 |
 |------|------|
 | `delegate_agent` | sync/async (pueue) サブエージェント起動。難易度自動モデル選択 |

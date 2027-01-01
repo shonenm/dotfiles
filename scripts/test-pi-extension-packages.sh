@@ -190,6 +190,20 @@ try {
   const context = { messageType: "assistant", availableWidth: 80 };
   assert.equal(render(diagram, { ...context, isStreaming: true }), diagram);
   assert(!render(diagram, { ...context, isStreaming: false }).includes("mermaid"));
+  assert(owner("extensions")?.includes("/pi-extmgr/"));
+  assert(settings.defaultTools.includes("+tool_search"));
+  const { createToolSearchToolDefinition } = await host("dist/extensions/tool-search/tool.js");
+  const catalog = runtime.extensions.flatMap(extension => [...extension.tools.values()].map(tool => tool.definition));
+  const active = new Set();
+  const discovery = createToolSearchToolDefinition({ tools: {
+    getAllTools: () => catalog, getActiveTools: () => [...active],
+    setActiveTools: names => names.forEach(name => active.add(name)),
+  } });
+  for (const name of ["delegate_agent", "check_delegation", "wait_delegation", "agent_parallel", "agent_pipeline"]) {
+    assert.equal(catalog.find(t => t.name === name)?.exposure, "deferred");
+    await discovery.execute("fixture", { query: name, limit: 1 });
+    assert(active.has(name), name);
+  }
   assert.equal(owner("fast"), join(fastRoot, "index.ts"));
   for (const name of ["session-name", "session-export", "session-import"]) assert(owner(name)?.endsWith("/extensions/session-manager.ts"));
   for (const warning of runtime.warnings ?? []) {
@@ -212,13 +226,14 @@ esac
     return search.execute("fixture", { query, num: 1 }, undefined, undefined, ctx);
   };
   const wrong = { url: "https://github.com.invalid/signin", title: "Pi extensions" };
-  const good = { url: "https://docs.github.com/pi", title: "Pi extensions" };
+  const good = { url: "https://docs.github.com/pi", title: "Pi extensions", content: "Guide", engine: "github", parsed_url: ["redundant"] };
   assert.equal((await query([], "pi extensions")).details.backend, "jina");
   assert.equal((await query([wrong], "site:github.com pi extensions")).details.backend, "jina");
   assert.equal((await query([wrong], "terminal agent")).details.backend, "jina");
   const filtered = await query([wrong, good], "site:github.com pi extensions");
   assert.equal(filtered.details.backend, "searxng");
-  assert(filtered.content[0].text.includes(good.url));
+  for (const field of [good.url, good.title, good.content, good.engine]) assert(filtered.content[0].text.includes(field));
+  assert(!filtered.content[0].text.includes("redundant"));
   assert(!filtered.content[0].text.includes(wrong.url));
   assert(!runtimeTools.has("automode_inspect"));
   assert.equal(owner("automode"), undefined);

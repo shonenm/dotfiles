@@ -2,6 +2,7 @@
   "defaultProvider": "openai",
   "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "low",
+  "defaultTools": ["+tool_search"],
   "subagents": {
     "defaultModel": "openai-codex/gpt-6.2-sol",
     "defaultThinking": "medium",
@@ -105,7 +106,7 @@
     "npm:awesome-pi-themes",
     "npm:pi-studio",
     "git:github.com/kostyay/pi-k-excalidraw",
-    "npm:pi-extmgr",
+    "npm:pi-extmgr@0.5.0",
     {
       "source": "git:github.com/meirm/pi-agent-extensions@2f5590301150411c56ffc3cd42e9934dfeaa1511",
       "extensions": [
