@@ -187,6 +187,7 @@ function budgetExceeded(spent: number, budgetUSD?: number): boolean {
 export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "agent_parallel",
+    exposure: "deferred",
     label: "Agent Parallel",
     description:
       "Fan out independent tasks to concurrent headless sub-agents and collect their results. " +
@@ -227,7 +228,7 @@ export default function (pi: ExtensionAPI) {
         const r = await runAgent(t.task, { model: resolveModel(t.difficulty, t.model), jsonKeys: t.jsonKeys });
         spent += r.costUSD;
         done++;
-        onUpdate?.({ content: [{ type: "text", text: `⚙️ ${done}/${tasks.length} done · $${spent.toFixed(3)}` }] });
+        onUpdate?.({ details: {}, content: [{ type: "text", text: `⚙️ ${done}/${tasks.length} done · $${spent.toFixed(3)}` }] });
         return { skipped: false as const, task: t.task, ...r };
       });
 
@@ -254,6 +255,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.registerTool({
     name: "agent_pipeline",
+    exposure: "deferred",
     label: "Agent Pipeline",
     description:
       "Push each item through an ordered list of stages. Every item runs independently and concurrently; " +
@@ -303,7 +305,7 @@ export default function (pi: ExtensionAPI) {
           lastJson = r.json;
         }
         finished++;
-        onUpdate?.({ content: [{ type: "text", text: `⚙️ ${finished}/${items.length} items · $${spent.toFixed(3)}` }] });
+        onUpdate?.({ details: {}, content: [{ type: "text", text: `⚙️ ${finished}/${items.length} items · $${spent.toFixed(3)}` }] });
         return { item, ok: true as const, text: prev, json: lastJson, tokens: 0, costUSD: 0 };
       });
 

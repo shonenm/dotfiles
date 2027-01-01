@@ -144,6 +144,7 @@ export default function (pi: ExtensionAPI) {
   // -----------------------------------------------------------------------
   pi.registerTool({
     name: "delegate_agent",
+    exposure: "deferred",
     label: "Delegate Agent",
     description:
       "Spawn a sub-agent (separate pi instance) for focused work. " +
@@ -171,7 +172,7 @@ export default function (pi: ExtensionAPI) {
       const mode = params.mode || "async";
       const m = resolveModel(difficulty, params.model);
 
-      onUpdate?.({ content: [{ type: "text", text: `📋 Queuing sub-agent (${difficulty}, ${mode})...` }] });
+      onUpdate?.({ details: {}, content: [{ type: "text", text: `📋 Queuing sub-agent (${difficulty}, ${mode})...` }] });
       let taskId: string;
       try {
         taskId = queueDelegation(m, params.task);
@@ -185,7 +186,7 @@ export default function (pi: ExtensionAPI) {
       }
 
       if (mode === "sync") {
-        onUpdate?.({ content: [{ type: "text", text: `⏳ Waiting for task ${taskId}...` }] });
+        onUpdate?.({ details: {}, content: [{ type: "text", text: `⏳ Waiting for task ${taskId}...` }] });
         try {
           execFileSync("pueue", ["wait", taskId], {
             encoding: "utf-8", timeout: 600_000,
@@ -252,14 +253,16 @@ export default function (pi: ExtensionAPI) {
   // -----------------------------------------------------------------------
   // Tool: check_delegation
   // -----------------------------------------------------------------------
-  pi.registerTool({
+  const checkParams = Type.Object({
+    taskId: Type.Optional(Type.String({ description: "Specific pueue task ID to check" })),
+  });
+  pi.registerTool<typeof checkParams, { taskId?: string; inactivityDiagnostic?: string; error?: string }>({
     name: "check_delegation",
+    exposure: "deferred",
     label: "Check Delegation",
     description: "Check the status of pueue tasks (sub-agents). Shows running, queued, and completed tasks.",
     promptSnippet: "Check status of delegated sub-agent tasks",
-    parameters: Type.Object({
-      taskId: Type.Optional(Type.String({ description: "Specific pueue task ID to check" })),
-    }),
+    parameters: checkParams,
     async execute(_toolCallId, params) {
       try {
         if (params.taskId) {
@@ -297,6 +300,7 @@ export default function (pi: ExtensionAPI) {
   // -----------------------------------------------------------------------
   pi.registerTool({
     name: "wait_delegation",
+    exposure: "deferred",
     label: "Wait Delegation",
     description: "Wait for a specific pueue task to complete and return its output.",
     promptSnippet: "Wait for a delegated task to finish",
@@ -304,7 +308,7 @@ export default function (pi: ExtensionAPI) {
       taskId: Type.String({ description: "Pueue task ID to wait for" }),
     }),
     async execute(_toolCallId, params, _signal, onUpdate) {
-      onUpdate?.({ content: [{ type: "text", text: `⏳ Waiting for task ${params.taskId}...` }] });
+      onUpdate?.({ details: {}, content: [{ type: "text", text: `⏳ Waiting for task ${params.taskId}...` }] });
       try {
         execFileSync("pueue", ["wait", params.taskId], {
           encoding: "utf-8", timeout: 600_000, // 10 min

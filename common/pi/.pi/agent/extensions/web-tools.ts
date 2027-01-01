@@ -196,7 +196,8 @@ function searxngSearch(query: string, num: number): SearxngHit | null {
     }).slice(0, num);
     if (!results.length) return null;
     const unresponsive = Array.isArray(data.unresponsive_engines) ? data.unresponsive_engines : [];
-    const body = JSON.stringify(results, null, 2);
+    // Keep the discovery fields, not engine rankings, thumbnails or parsed URL copies.
+    const body = JSON.stringify(results, ["title", "url", "content", "engine", "publishedDate"]);
     const note = unresponsive.length > 0
       ? `\n\nUnresponsive engines: ${JSON.stringify(unresponsive)}`
       : "";
@@ -256,7 +257,6 @@ export default function (pi: ExtensionAPI) {
     promptSnippet: "Search the web for information (SearXNG → Jina fallback)",
     promptGuidelines: [
       "Use web_search for discovery only — never rely on snippets alone. Always fetch source content with web_fetch.",
-      "Use web_cache_lookup before web_fetch to avoid redundant requests.",
     ],
     parameters: Type.Object({
       query: Type.String({ description: "Search query string" }),
@@ -411,7 +411,6 @@ export default function (pi: ExtensionAPI) {
     label: "Web Cache Lookup",
     description: "Check if a URL has been previously fetched and cached. Returns cached content if available.",
     promptSnippet: "Look up a URL in the local web cache",
-    promptGuidelines: ["Always check web_cache_lookup before web_fetch to avoid redundant requests."],
     parameters: Type.Object({
       url: Type.String({ description: "URL to look up in cache" }),
     }),
@@ -450,7 +449,6 @@ export default function (pi: ExtensionAPI) {
     label: "Web Cache Write",
     description: "Store fetched content in the local cache for future lookup.",
     promptSnippet: "Store content in the local web cache",
-    promptGuidelines: ["Cache everything useful with web_cache_write for future reference."],
     parameters: Type.Object({
       url: Type.String({ description: "Source URL" }),
       content: Type.String({ description: "Content to cache" }),
@@ -479,7 +477,6 @@ export default function (pi: ExtensionAPI) {
     label: "Web Citation Add",
     description: "Add a source citation for the current research. Use for every source that informs your answer.",
     promptSnippet: "Record a source citation for research tracking",
-    promptGuidelines: ["Use web_citation_add for every source that informed your answer."],
     parameters: Type.Object({
       url: Type.String({ description: "Source URL" }),
       title: Type.String({ description: "Source title" }),
