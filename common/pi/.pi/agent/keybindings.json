@@ -1,6 +1,10 @@
 {
   "tui.input.newLine": ["shift+enter", "alt+enter"],
   "tui.input.submit": ["enter"],
+  "tui.altScreen.lineUp": ["shift+up"],
+  "tui.altScreen.lineDown": ["shift+down"],
+  "tui.altScreen.halfPageUp": ["alt+u"],
+  "tui.altScreen.halfPageDown": ["alt+n"],
   "app.message.followUp": ["alt+j"],
   "app.thinking.save": ["alt+s"],
   "app.models.save": ["alt+s"],

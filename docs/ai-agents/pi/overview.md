@@ -224,6 +224,21 @@ command ownershipは `/btw`・`/sessions`・`/review`・`/handoff` がagent-exte
 
 CI と `dots check` では `scripts/test-pi-statusline.sh` が画面幅ごとの描画結果を検証する。権限判定は `scripts/test-pi-permission-gate.sh` で独立して確認する。
 
+### キーボードで会話を遡る（fullscreen）
+
+| 操作 | キー |
+|---|---|
+| 1行ずつ上 / 下 | `Shift+↑` / `Shift+↓` |
+| 半画面ずつ上 / 下 | `Alt+U` / `Alt+N` |
+| 1ページ上 / 下 | `PageUp` / `PageDown`（Macでは `Fn+↑` / `Fn+↓`） |
+| 前 / 次のメッセージ | `Ctrl+↑` / `Ctrl+↓`（回答も含む） |
+| 先頭 / 末尾に戻って追従 | `Ctrl+Home` / `Ctrl+End` |
+| 上端に固定したユーザー発言へ戻る | `Alt+G` またはバーをクリック |
+
+回答を遡ると、画面上端より前の直近のユーザー発言を1行表示する。入力欄の下書きはそのまま。末尾追従中、検索・選択中、オーバーレイ表示中は固定しない。Macでは Option を Alt（Esc+）として送る端末設定を使う。
+
+スクロールは標準の `tui.altScreen.*`。固定バーは `statusline.ts` が Pi 1.12 の fullscreen 描画・入力処理をインスタンス単位で拡張する。非公開の描画データに依存するため、更新時は `scripts/test-pi-statusline.sh` でキー・クリック・幅変更を確認する。
+
 ### 表示を簡潔にする
 
 独自UI導入前の標準設定では思考ブロックを隠し、起動ヘッダーを省略し、`/tree` はツール結果を除外して開く。必要な詳細だけをキーバインドで表示する。

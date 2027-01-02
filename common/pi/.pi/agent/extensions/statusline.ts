@@ -2,13 +2,19 @@
 
 import {
   CustomEditor,
+  UserMessageComponent,
   VERSION,
   type ExtensionAPI,
   type ExtensionContext,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
+  compositeTuiLine,
+  isKeyRelease,
   matchesKey,
+  stripTerminalSequences,
+  TuiAltScreen,
+  type TUI,
   truncateToWidth,
   visibleWidth,
   type Focusable,
@@ -123,8 +129,108 @@ function fitBorder(left: string, right: string, width: number, paint: (text: str
   return paint("─") + lhs + paint("─".repeat(Math.max(1, width - visibleWidth(lhs) - visibleWidth(rhs) - 2))) + rhs + paint("─");
 }
 
+// Pi 1.12 exposes scroll keys but not a sticky transcript row. Use the same
+// fullscreen composition pass as "Jump to latest", never the editor or scrollback.
+type RenderedChildren = {
+  children: readonly unknown[];
+  entries: readonly ({ kind: "lines"; lines: readonly string[] } | { kind: "nested"; childLines: RenderedChildren })[];
+};
+type PromptRow = { row: number; text: string };
+
+function promptRows(content: RenderedChildren): PromptRow[] {
+  const prompts: PromptRow[] = [];
+  let row = 0;
+  function visit(group: RenderedChildren) {
+    for (const [i, entry] of group.entries.entries()) {
+      if (entry.kind === "nested") {
+        visit(entry.childLines);
+        continue;
+      }
+      if (group.children[i] instanceof UserMessageComponent) {
+        for (const line of entry.lines) {
+          const text = stripTerminalSequences(line).trim();
+          if (text) {
+            prompts.push({ row, text });
+            break;
+          }
+        }
+      }
+      row += entry.lines.length;
+    }
+  }
+  visit(content);
+  return prompts;
+}
+
+type TranscriptView = {
+  scrollTop: number;
+  viewportHeight: number;
+  contentLines?: RenderedChildren;
+  scrollTo(row: number): void;
+};
+type FullscreenHooks = {
+  compositeScrollToEndIndicator(screen: string[], layout: { primaryScrollView?: TranscriptView }, width: number): string[];
+  handleViewportInput(data: string): { consume: boolean } | undefined;
+  shouldDeferViewportInput(): boolean;
+  hasOverlay(): boolean;
+  hasActiveSelection(): boolean;
+  parseSgrMouseEvent(data: string): { x: number; y: number; button: number; release: boolean } | undefined;
+};
+
+function installPromptBar(tui: TUI, theme: Theme) {
+  if (!(tui instanceof TuiAltScreen)) return;
+  // The host passes a forwarding Proxy. Saving a method from it would recurse
+  // when the renderer changes. Only wrap this instance, not the shared prototype.
+  const host = tui as unknown as FullscreenHooks;
+  const base: FullscreenHooks = Object.getPrototypeOf(tui);
+  if (!base.compositeScrollToEndIndicator || !base.handleViewportInput || !base.parseSgrMouseEvent ||
+      !base.shouldDeferViewportInput || !base.hasActiveSelection || !base.hasOverlay) return;
+  const cache = new WeakMap<RenderedChildren, PromptRow[]>();
+  let target: { view: TranscriptView; row: number; width: number } | undefined;
+  const blocked = (ui: FullscreenHooks) => ui.hasOverlay() || ui.shouldDeferViewportInput() || ui.hasActiveSelection();
+  host.compositeScrollToEndIndicator = function(screen, layout, width) {
+    const result = base.compositeScrollToEndIndicator.call(this, screen, layout, width);
+    target = undefined;
+    const view = layout.primaryScrollView;
+    if (!view?.contentLines || view.viewportHeight < 3 || width < 12 || blocked(this) ||
+        /\x1b(?:_G|\]1337;File=)/.test(result[0] ?? "")) return result;
+    let prompts = cache.get(view.contentLines);
+    if (!prompts) {
+      prompts = promptRows(view.contentLines);
+      cache.set(view.contentLines, prompts);
+    }
+    const prompt = prompts.findLast(p => p.row <= view.scrollTop);
+    if (!prompt || prompt.row === view.scrollTop) return result;
+    const available = width - 1; // Leave the scrollbar clickable.
+    const prefix = width >= 30 ? " ↑ Alt+G │ " : " ↑ ";
+    const label = truncateToWidth(prefix + prompt.text, available);
+    const bar = theme.bg("selectedBg", theme.fg("text", label + " ".repeat(available - visibleWidth(label))));
+    const frame = [...result];
+    frame[0] = compositeTuiLine(result[0] ?? "", bar, 0, available, width);
+    target = { view, row: prompt.row, width: available };
+    return frame;
+  };
+  host.handleViewportInput = function(data) {
+    if (target && !blocked(this)) {
+      const mouse = this.parseSgrMouseEvent(data);
+      if (matchesKey(data, "alt+g") || (mouse?.button === 0 && !mouse.release &&
+          mouse.y === 0 && mouse.x >= 0 && mouse.x < target.width)) {
+        if (!isKeyRelease(data)) target.view.scrollTo(target.row);
+        return { consume: true };
+      }
+    }
+    return base.handleViewportInput.call(this, data);
+  };
+  return () => {
+    if (Object.getPrototypeOf(tui) !== base) return;
+    host.compositeScrollToEndIndicator = base.compositeScrollToEndIndicator;
+    host.handleViewportInput = base.handleViewportInput;
+  };
+}
+
 function installHeader(pi: ExtensionAPI, ctx: ExtensionContext): void {
-  ctx.ui.setHeader((_tui, theme) => ({
+  ctx.ui.setHeader((tui, theme) => ({
+    dispose: installPromptBar(tui, theme),
     render(width: number): string[] {
       const mark = theme.bold(theme.fg("accent", "π"));
       const title = theme.bold(theme.fg("text", pi.getSessionName() || basename(ctx.cwd)));

@@ -10,6 +10,7 @@ mkdir -p "$tmp/home/.pi/agent" "$tmp/bin" "$tmp/node_modules/@earendil-works"
 ln -s "$pi_package" "$tmp/node_modules/@earendil-works/pi-coding-agent"
 ln -s "$("$root/scripts/pi-package-dir.sh" @earendil-works/pi-tui)" "$tmp/node_modules/@earendil-works/pi-tui"
 cp "$root/common/pi/.pi/agent/extensions/statusline.ts" "$tmp/statusline.ts"
+cp "$root/common/pi/.pi/agent/keybindings.json" "$tmp/"
 printf '%s' 'detailed' >"$tmp/home/.pi/agent/statusline-mode"
 printf '%s\n' '#!/bin/sh' \
   'printf '\''%s'\'' '\''{"tasks":{"1":{"label":"pi-delegate","status":"Running"},"2":{"label":"pi-delegate","status":"Queued"}}}'\''' \
@@ -169,6 +170,63 @@ assert(footer().render(80).length > 0);
 await emit("turn_end");
 await emit("resources_discover");
 await emit("agent_settled");
+// Exercise the real fullscreen layout, keyboard handling and SGR mouse coordinates.
+const { initTheme, UserMessageComponent } = await import("@earendil-works/pi-coding-agent");
+const { Container, ScrollView, TuiAltScreen, setKeybindings } = await import("@earendil-works/pi-tui");
+const sdk = import.meta.resolve("@earendil-works/pi-coding-agent");
+const { KeybindingsManager } = await import(new URL("./core/keybindings.js", sdk));
+const { createInteractiveTuiReference } = await import(new URL("./modes/interactive/tui-renderer.js", sdk));
+setKeybindings(new KeybindingsManager(JSON.parse(readFileSync(`${tmp}/keybindings.json`, "utf8"))));
+initTheme("dark");
+const terminal = { rows: 10, columns: 60, write() {}, hideCursor() {} };
+const ui = new TuiAltScreen(terminal, false, undefined, { scrollToEndIndicator: () => "latest" });
+const document = new Container();
+const chat = new Container();
+document.addChild(chat);
+const reply = { render: () => Array.from({length: 20}, (_, i) => i ? "reply" : "\x1b]133;A\x07assistant"), invalidate() {} };
+chat.addChild(new UserMessageComponent("最初の質問"));
+chat.addChild(reply);
+chat.addChild(new UserMessageComponent("次の質問"));
+chat.addChild(reply);
+const view = new ScrollView(document, { primary: true, follow: "end" });
+ui.setLayoutRoot(view);
+ui.altScreenActive = true;
+ui.requestViewRender = ui.requestRender = () => {};
+const header = headerFactory(createInteractiveTuiReference(() => ui), theme);
+const frame = () => { ui.doRender(); return text([ui.previousScreen[0]]); };
+const key = data => { assert(ui.handleViewportInput(data)?.consume); return frame(); };
+assert(!frame().includes("Alt+G"));
+const end = view.scrollTop;
+assert(key("\x1b[1;2A").includes("次の質問"));
+assert.equal(view.scrollTop, end - 1);
+key("\x1b[1;2B");
+assert.equal(view.scrollTop, end);
+assert(key("\x1bu").includes("次の質問"));
+assert.equal(view.scrollTop, end - 5);
+key("\x1bn");
+assert.equal(view.scrollTop, end);
+key("\x1bu");
+key("\x1bg");
+const second = view.scrollTop;
+assert.equal(second, chat.children[0].render(terminal.columns).length + reply.render().length);
+assert(!frame().includes("Alt+G"));
+view.scrollTo(second - 2);
+assert(frame().includes("最初の質問"));
+assert(text(ui.previousScreen).includes("latest"));
+key("\x1b[<0;3;1M");
+assert.equal(view.scrollTop, 0);
+assert(!frame().includes("Alt+G"));
+view.scrollTo(10);
+terminal.columns = 18;
+assert(frame().includes("最初の質問"));
+assert(visibleWidth(ui.previousScreen[0]) <= terminal.columns);
+const overlayHandle = ui.showOverlay({ render: () => ["dialog"], invalidate() {} });
+assert(!frame().includes("最初の質問"));
+overlayHandle.hide();
+assert(frame().includes("最初の質問"));
+header.dispose();
+assert(!frame().includes("最初の質問"));
+
 await emit("session_shutdown", { reason: "reload" });
 for (const key of ["hasUI", "ui", "cwd"]) {
   Object.defineProperty(ctx, key, { get() { throw new Error("stale session context"); } });
