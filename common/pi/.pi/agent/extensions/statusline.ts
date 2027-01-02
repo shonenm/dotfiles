@@ -130,7 +130,7 @@ type LegacyLines = {
   parts: readonly (readonly string[])[];
   lines: readonly string[];
 };
-type PromptRow = { row: number; text: string };
+type PromptRow = { row: number; lastTextRow: number; text: string };
 
 function promptRows(content: RenderedChildren | LegacyLines): PromptRow[] {
   const prompts: PromptRow[] = [];
@@ -158,13 +158,10 @@ function promptRows(content: RenderedChildren | LegacyLines): PromptRow[] {
     }
   }
   function addPrompt(lines: readonly string[]) {
-    for (const line of lines) {
-      const text = stripTerminalSequences(line).trim();
-      if (text) {
-        prompts.push({ row, text });
-        break;
-      }
-    }
+    const first = lines.findIndex(line => stripTerminalSequences(line).trim());
+    if (first < 0) return;
+    const last = lines.findLastIndex(line => stripTerminalSequences(line).trim());
+    prompts.push({ row, lastTextRow: row + last, text: stripTerminalSequences(lines[first]).trim() });
   }
   visit(content);
   return prompts;
@@ -217,11 +214,9 @@ function installPromptBar(tui: TUI, theme: Theme) {
       prompts = promptRows(content);
       cache.set(content, prompts);
     }
-    // At the live edge several turns may fit on screen. Pin the newest one,
-    // not the first visible turn or the one just above the viewport.
-    const prompt = view.isFollowingEnd ? prompts.at(-1) :
-      prompts.findLast(p => p.row <= view.scrollTop) ?? prompts.find(p => p.row < view.scrollTop + view.viewportHeight);
-    if (!prompt) return result;
+    // Pick the turn first: a visible prompt must not fall back to an older one.
+    const prompt = view.isFollowingEnd ? prompts.at(-1) : prompts.findLast(p => p.row <= view.scrollTop);
+    if (!prompt || prompt.lastTextRow >= view.scrollTop) return result;
     const available = width - 1; // Leave the scrollbar clickable.
     const prefix = width >= 30 ? (scrollMode ? " ↑ p │ " : " ↑ ^O p │ ") : " ↑ ";
     const label = truncateToWidth(prefix + prompt.text, available);
