@@ -279,16 +279,17 @@ def usage_rows(provider):
     return rows or [{"provider": provider, "icon": icon, "window": "", "percent": "未取得", "reset": ""}]
 
 
-def session_agents(s):
+def session_agents(s, exclude_block=None):
     def block_agents(b):
-        return [{"session": plain(s["label"]), "app": plain(record.get("app", "")),
+        return [{"session": plain(s["label"]), "app": "pi BG" if record.get("id") == "pi-bg" and record.get("app") == "pi" else plain(record.get("app", "")),
                  "state": plain(record["state"]),
                  "message": plain(" ".join(filter(None, (record.get("kind", ""), record.get("msg", ""))))),
                  "updated": plain(record["updated_at"])}
                 for record in terminal(s["session_id"], b["block_id"], "program_status")["records"]]
     try:
         # pane ごとの API 呼出は remote で 1 回 80ms 前後かかるため並列に投げる。
-        targets = [b for b in blocks(s["session_id"]) if not b.get("label", "").startswith(TAG)]
+        targets = [b for b in blocks(s["session_id"])
+                   if b["block_id"] != exclude_block and not b.get("label", "").startswith(TAG)]
         with ThreadPoolExecutor(max_workers=8) as pool:
             return [row for rows in pool.map(block_agents, targets) for row in rows]
     except RuntimeError:
@@ -403,9 +404,9 @@ def metadata_rows(data, width, details=False):
     rows += [("", ""), ("AGENTS", "heading")]
     if not data["agents"]:
         rows.append(("報告なし", "muted"))
-    priority = {"waiting": 0, "working": 1, "done": 2}
+    priority = {"blocked": 0, "waiting": 0, "error": 1, "working": 2, "done": 3}
     for agent in sorted(data["agents"], key=lambda a: priority.get(a["state"], 3)):
-        role = {"waiting": "warning", "working": "heading", "done": "good"}.get(agent["state"], "muted")
+        role = {"blocked": "warning", "waiting": "warning", "error": "warning", "working": "heading", "done": "good"}.get(agent["state"], "muted")
         label = agent["session"] + " / " + agent["app"]
         if width >= 65:
             rows.append((cell(label, 29) + cell(agent["state"], 12) + agent["message"], role))
@@ -535,19 +536,27 @@ def draw(stdscr, lines):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("view", "metadata"))
+    parser.add_argument("command", choices=("view", "metadata", "agents"))
     parser.add_argument("kind", nargs="?", default="metadata")
     parser.add_argument("--session", default=os.environ.get("REX_SESSION"))
     parser.add_argument("--block", default=os.environ.get("REX_BLOCK"))
     parser.add_argument("--client", default=os.environ.get("REX_CLIENT"))
     args = parser.parse_args()
-    if not args.session or not args.block:
+    if not args.block or (not args.session and args.command != "agents"):
         parser.error("Rex terminal 内で実行するか --session と --block を指定してください")
     # この helper はローカル専用。remote server への暗黙の API 呼出をしない。
     address = os.environ.get("REX_SERVER", "")
     if address and not address.startswith(("unix://", "/")):
         parser.error("remote Rex は未対応です")
-    if args.command == "metadata":
+    if args.command == "agents":
+        # Pi の一覧には他の pane のダイアログやエラー本文を転載しない。
+        sessions = rex("ls", "--json")["sessions"]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for rows in pool.map(lambda s: session_agents(s, args.block), sessions):
+                for row in rows:
+                    if row["app"] in ("pi", "pi BG") or row["state"] == "取得失敗":
+                        print(" · ".join(filter(None, [row["session"], row["app"], row["state"]])))
+    elif args.command == "metadata":
         data = metadata(args.session, args.block)
         print(data["session"] + " · " + data["cwd"])
         print("\n".join("".join(text for text, _ in row) if isinstance(row, list) else row[0]

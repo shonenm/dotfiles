@@ -353,6 +353,29 @@ await emit("session_start");
 await commands.get("status").handler("", ctx);
 assert.equal(footer().render(80).length, 1);
 await emit("session_shutdown", { reason: "quit" });
+
+// Capture only our child record. Root status belongs to Pi itself.
+const reports = [];
+const write = process.stdout.write;
+const tty = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+try {
+  process.env.REX_BLOCK = "test";
+  delete process.env.TMUX;
+  delete process.env.PI_PROGRAM_STATUS;
+  Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+  process.stdout.write = data => { reports.push(data); return true; };
+  await emit("session_start");
+  bus.get("monitor:started")({ monitorId: 1, description: "private" });
+  bus.get("monitor:started")({ monitorId: 1 });
+  bus.get("monitor:finished")({ monitorId: 1, status: "failed" });
+  await emit("session_shutdown", { reason: "quit" });
+} finally {
+  process.stdout.write = write;
+  if (tty) Object.defineProperty(process.stdout, "isTTY", tty);
+  else delete process.stdout.isTTY;
+}
+assert.deepEqual(reports.map(s => s.match(/7501;id=pi-bg:state=(\w+)/)?.[1]), ["working", "error", "clear"]);
+assert.equal(Buffer.from(reports[0].split("msg=")[1].slice(0, -2), "base64").toString(), "1 running");
 for (const key of ["hasUI", "ui", "cwd"]) {
   Object.defineProperty(ctx, key, { get() { throw new Error("stale session context"); } });
 }
