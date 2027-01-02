@@ -188,6 +188,24 @@ assert(text(overlay.render()).includes("empty"));
 ctx.hasPendingMessages = () => true;
 assert(text(component.render(80)).includes("message queued"));
 ctx.hasPendingMessages = () => false;
+const cacheView = async entries => {
+  await commands.get("status").handler("cache", { ...ctx, sessionManager: { getBranch: () => entries } });
+  return text(overlay.render()).replace(/\s+/g, " ");
+};
+const usageEntry = (input, cacheRead, cacheWrite = 0) => ({
+  type: "message", message: { role: "assistant", usage: { input, cacheRead, cacheWrite, output: 999 } },
+});
+assert.match(await cacheView([]), /BRANCH — · 0 calls/);
+assert.match(await cacheView([usageEntry(1, 0)]), /0 read \/ unreported/);
+const report = await cacheView([
+  usageEntry(100, 0), { type: "compaction", usage: usageEntry(123, 7).message.usage },
+  { type: "usage", usage: usageEntry(500, 500).message.usage }, { type: "message", message: { role: "user" } },
+  ...Array.from({ length: 9 }, () => usageEntry(1, 9)), usageEntry(2, 5, 3), usageEntry(0, 0),
+]);
+for (const metric of ["BRANCH 43.00% · 11 calls", "LAST 50.00%", "LAST 10 86.00%", "INPUT 200",
+  "WRITE 3", "NOT READ 114", "P50 NEW 1", "ZERO READ 1 · 100 input", "COMPACT 1 · 130 input"]) {
+  assert(report.includes(metric), metric);
+}
 let inserted;
 await commands.get("status").handler("files", {
   ...ctx,

@@ -189,6 +189,8 @@ pueue用の `delegate_agent` だけは独立しているため、必要なら `c
 - composer: ASK / RUN / TOOL、ツールの経過時間、実行中の操作案内。圧縮後は次の実行開始まで compacted と表示
 - footer: 通常1行。branch / dirty、モデル、context割合は狭いpaneでも優先。50列からthinking、80列からゲージとキュー・stash・Fast、120列からフルモデル名と収まる場合のディレクトリ名。エラーや承認待ちなどは補助行に表示
 - `/status`: project、branch、provider/model、Fastの設定対象、キュー、context、委譲状況、extension status。ユーザー設定のモデル一覧が完全名だけの場合は既定モデルの範囲外も診断
+- `/status cache`: 現在の分岐の圧縮前を含む通常応答を、コマンド実行時だけ集計する。BRANCH / LAST / LAST 10 は全件・直近1件・直近10件の入力合計に占める cache read の割合。入力は input + cache read + cache write、NOT READ と P50 NEW（中央値）は書き込みを含む。ZERO READ は読み取り報告がゼロの件数と入力合計で、未報告と実際のミスは区別できない。入力ゼロ、別分岐、cache warming は除外。要約リクエストの入力は COMPACT に別掲し、利用量に欠損があれば partial と表示する。
+- 大きな再課金は Pi 標準の `notices.cacheMisses` で通知する。通常時はフッターに追加しない。キャッシュ維持の判断は `/session` で確認する。
 - `/statusline on|off` でfooterを切り替える。引数なしはtoggle。旧profile名はonとして扱う
 - 補完は最大8件、入力の左右余白は1列。fullscreen終了時は全文の代わりに再開方法を表示
 
