@@ -37,6 +37,7 @@ export class Activity {
   private external: string[] = [];
   private tick?: NodeJS.Timeout;
   private lastNotice = "";
+  private rexReport = "";
   private unsub: (() => void)[] = [];
   redraw?: () => void;
   title?: () => void;
@@ -71,6 +72,7 @@ export class Activity {
   }
 
   stop(reload: boolean) {
+    this.reportRex(true);
     if (reload && this.ctx) {
       // pi-loop shuts down its monitor manager on session_shutdown.
       const jobs = [...this.jobs.values()].filter(job => job.kind !== "monitor" || job.state === "failed");
@@ -131,7 +133,27 @@ export class Activity {
     }
   }
 
+  // Pi owns the root OSC 7501 record (foreground, dialogs and compaction).
+  // Only report counts on our child record, never raw messages or commands.
+  private reportRex(clear = false) {
+    if (!process.env.REX_BLOCK || process.env.TMUX || !process.stdout.isTTY || process.env.PI_PROGRAM_STATUS === "0") return;
+    const roots = this.roots().filter(job => !this.isQueue(job) || job.owned);
+    const running = roots.filter(job => job.state === "running").length || Number(!!this.slashAgent);
+    const failed = [...this.jobs.values()].filter(job => job.state === "failed").length;
+    const waiting = roots.filter(job => job.state !== "running" && job.state !== "failed").length;
+    const loops = this.loops.match(/\d+ (?:loops?|workflows?|orchestrations?|monitors?|tasks?)\b/g) ?? [];
+    const counts = loops.filter(label => !label.includes("monitor") || !roots.some(job => job.kind === "monitor"));
+    const parts = [failed && failed + " failed", running && running + " running", waiting && waiting + " queued/paused", ...counts].filter(Boolean);
+    const state = clear || !parts.length ? "clear" : failed ? "error" :
+      running || counts.some(label => label.includes("monitor")) ? "working" : "idle";
+    const report = state === "clear" ? "" : state + ":app=pi:msg=" + Buffer.from(parts.join(" · ")).toString("base64");
+    if (report === this.rexReport) return;
+    this.rexReport = report;
+    process.stdout.write("\x1b]7501;id=pi-bg:state=" + (report || "clear") + "\x1b\\");
+  }
+
   private changed() {
+    this.reportRex();
     const active = [...this.jobs.values()].some(j => j.state === "running" && !this.isQueue(j));
     if (active && !this.tick) {
       this.tick = setInterval(() => this.redraw?.(), 1000);
@@ -227,6 +249,7 @@ export class Activity {
       const notice = this.alerts.join(" · ");
       if (notice && this.lastNotice !== notice) this.ctx?.ui.notify(notice, "warning");
       this.lastNotice = notice;
+      this.reportRex();
       this.title?.();
     });
   }
@@ -284,8 +307,15 @@ export class Activity {
   }
 
   async peers() {
-    if (!process.env.TMUX) return;
     const token = this.generation;
+    if (process.env.REX_BLOCK && !process.env.TMUX) {
+      try {
+        const { stdout } = await execute("rex-tools", ["agents"], { timeout: 4000 });
+        if (token === this.generation) this.external = stdout.split("\n").filter(Boolean).map(safe);
+      } catch { if (token === this.generation) this.external = ["? Rex unavailable"]; }
+      return;
+    }
+    if (!process.env.TMUX) return;
     try {
       const { stdout } = await execute("tmux", ["list-panes", "-a", "-F", "#{pane_id} #{@agent_provider} #{pane_title}"], { timeout: 1000 });
       if (token === this.generation) this.external = stdout.split("\n").filter(s =>
@@ -308,7 +338,7 @@ export class Activity {
       rows.push({ label: prefix + job.kind + " #" + job.id + " · " + job.state + " · " + age(job.since),
         detail: [job.name, hints[job.kind], job.kind === "workflow" && job.id].filter(Boolean).join(" "), key });
     }
-    for (const label of this.external) rows.push({ label: "tmux · " + label, detail: "Other pane · snapshot" });
+    for (const label of this.external) rows.push({ label: (process.env.TMUX ? "tmux" : "Rex") + " · " + label, detail: "Other pane · snapshot" });
     return rows;
   }
 

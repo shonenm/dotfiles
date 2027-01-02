@@ -145,6 +145,21 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(draw.call_args.args[1], data)
         self.assertEqual(draw.call_args.args[3], 'offline')
 
+    def test_pi_peers_skip_self_and_never_forward_dialog_text(self):
+        session = {"session_id": "s", "label": "work"}
+        records = [{"app": "pi", "state": "blocked", "msg": "private dialog", "updated_at": "now"},
+                   {"app": "pi", "id": "pi-bg", "state": "working", "updated_at": "now"}]
+        with patch.object(tool.sys, "argv", ["rex-tools", "agents", "--block", "self"]), \
+             patch.dict(os.environ, {"REX_SERVER": "", "REX_SESSION": ""}), \
+             patch.object(tool, "rex", return_value={"sessions": [session]}), \
+             patch.object(tool, "blocks", return_value=[{"block_id": "self"}, {"block_id": "other"}]), \
+             patch.object(tool, "terminal", return_value={"records": records}) as terminal, \
+             patch("builtins.print") as output:
+            tool.main()
+        terminal.assert_called_once_with("s", "other", "program_status")
+        self.assertEqual([call.args[0] for call in output.call_args_list],
+                         ["work · pi · blocked", "work · pi BG · working"])
+
     def test_metadata_cli_renders_segmented_rows(self):
         with patch.object(tool.sys, "argv", ["rex-tools", "metadata", "--session", "s", "--block", "b"]), \
              patch.dict(os.environ, {"REX_SERVER": ""}), \

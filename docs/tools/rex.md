@@ -90,7 +90,7 @@ snapshot は `$XDG_CACHE_HOME/rex/metadata.json`（既定 `~/.cache/rex/metadata
 | CPU / RAM / GPU / disk | 既存 `tmux-*.sh` の結果から tmux 書式を除いて表示 |
 | branch・ahead/behind・変更ファイル数・追加削除行 | 既存 `tmux-git-status.sh` を再利用。untracked は含まない |
 | AI 使用量 | 既存 `ai-usage` の Claude / Codex / Gemini / Antigravity / Cursor / Grok 出力を再利用 |
-| program status の補足 | 全 local session の OSC 7501 state・kind・message。報告時刻は `d` |
+| program status の補足 | 全 local session の OSC 7501 state・kind・message。Pi 本体は `pi`、バックグラウンド処理は `pi BG`。報告時刻は `d` |
 | group / space | 詳細画面で未対応と表示 |
 | container 内 cwd | 詳細画面で未対応と表示 |
 | heartbeat hang / agent resume | 詳細画面で未対応と表示。古い status を hang と断定しない |
