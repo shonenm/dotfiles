@@ -11,7 +11,9 @@ import {
 import {
   compositeTuiLine,
   isKeyRelease,
+  isKeyRepeat,
   matchesKey,
+  parseKey,
   stripTerminalSequences,
   TuiAltScreen,
   type TUI,
@@ -49,6 +51,7 @@ let currentTool = "";
 let running = false;
 let startedAt = 0;
 let compacted = false;
+let scrollMode = false;
 let branchName = "";
 let fastModels: string[] = [];
 let scopeWarning = "";
@@ -186,12 +189,14 @@ function installPromptBar(tui: TUI, theme: Theme) {
   if (!base.compositeScrollToEndIndicator || !base.handleViewportInput || !base.parseSgrMouseEvent ||
       !base.shouldDeferViewportInput || !base.hasActiveSelection || !base.hasOverlay) return;
   const cache = new WeakMap<RenderedChildren, PromptRow[]>();
+  let halfPage = 1;
   let target: { view: TranscriptView; row: number; width: number } | undefined;
   const blocked = (ui: FullscreenHooks) => ui.hasOverlay() || ui.shouldDeferViewportInput() || ui.hasActiveSelection();
   host.compositeScrollToEndIndicator = function(screen, layout, width) {
     const result = base.compositeScrollToEndIndicator.call(this, screen, layout, width);
     target = undefined;
     const view = layout.primaryScrollView;
+    halfPage = Math.max(1, Math.floor((view?.viewportHeight ?? 0) / 2));
     if (!view?.contentLines || view.viewportHeight < 3 || width < 12 || blocked(this) ||
         /\x1b(?:_G|\]1337;File=)/.test(result[0] ?? "")) return result;
     let prompts = cache.get(view.contentLines);
@@ -202,7 +207,7 @@ function installPromptBar(tui: TUI, theme: Theme) {
     const prompt = prompts.findLast(p => p.row <= view.scrollTop);
     if (!prompt || prompt.row === view.scrollTop) return result;
     const available = width - 1; // Leave the scrollbar clickable.
-    const prefix = width >= 30 ? " ↑ Alt+G │ " : " ↑ ";
+    const prefix = width >= 30 ? (scrollMode ? " ↑ p │ " : " ↑ ^Q p │ ") : " ↑ ";
     const label = truncateToWidth(prefix + prompt.text, available);
     const bar = theme.bg("selectedBg", theme.fg("text", label + " ".repeat(available - visibleWidth(label))));
     const frame = [...result];
@@ -211,10 +216,33 @@ function installPromptBar(tui: TUI, theme: Theme) {
     return frame;
   };
   host.handleViewportInput = function(data) {
+    if (!this.hasOverlay() && !this.shouldDeferViewportInput()) {
+      if (matchesKey(data, "ctrl+q") || (scrollMode && matchesKey(data, "escape"))) {
+        if (!isKeyRelease(data) && !isKeyRepeat(data)) {
+          scrollMode = !scrollMode;
+          tui.requestRender();
+        }
+        return { consume: true };
+      }
+      if (scrollMode) {
+        const step = matchesKey(data, "j") ? 1 : matchesKey(data, "k") ? -1 :
+          matchesKey(data, "ctrl+d") ? halfPage : matchesKey(data, "ctrl+u") ? -halfPage : 0;
+        if (step) {
+          if (!isKeyRelease(data)) tui.scrollBy(step);
+          return { consume: true };
+        }
+        if (matchesKey(data, "p")) {
+          if (target && !isKeyRelease(data)) target.view.scrollTo(target.row);
+          return { consume: true };
+        }
+        // Let native viewport keys and mouse events through, not editor commands.
+        if (parseKey(data) && !matchesKey(data, "ctrl+c"))
+          return base.handleViewportInput.call(this, data) ?? { consume: true };
+      }
+    }
     if (target && !blocked(this)) {
       const mouse = this.parseSgrMouseEvent(data);
-      if (matchesKey(data, "alt+g") || (mouse?.button === 0 && !mouse.release &&
-          mouse.y === 0 && mouse.x >= 0 && mouse.x < target.width)) {
+      if (mouse?.button === 0 && !mouse.release && mouse.y === 0 && mouse.x >= 0 && mouse.x < target.width) {
         if (!isKeyRelease(data)) target.view.scrollTo(target.row);
         return { consume: true };
       }
@@ -222,6 +250,7 @@ function installPromptBar(tui: TUI, theme: Theme) {
     return base.handleViewportInput.call(this, data);
   };
   return () => {
+    scrollMode = false;
     if (Object.getPrototypeOf(tui) !== base) return;
     host.compositeScrollToEndIndicator = base.compositeScrollToEndIndicator;
     host.handleViewportInput = base.handleViewportInput;
@@ -255,9 +284,10 @@ function installEditor(pi: ExtensionAPI, ctx: ExtensionContext): void {
       const theme = ctx.ui.theme;
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
       const state = currentTool ? ` TOOL · ${currentTool} · ${elapsed}s ` : running ? " RUN " : " ASK ";
-      const stateColor = running ? "accent" : "muted";
-      const topLeft = theme.bold(theme.fg(stateColor, state));
-      const topRight = theme.fg("dim", running ? " Esc stop · Enter steer · Alt+J queue " : "");
+      const stateColor = scrollMode ? "warning" : running ? "accent" : "muted";
+      const topLeft = theme.bold(theme.fg(stateColor, scrollMode ? " SCROLL " : state));
+      const topRight = theme.fg("dim", scrollMode ? " j/k · ^U/^D · p prompt · Esc input " :
+        running ? " Esc stop · Enter steer · F4 queue " : " ^Q scroll ");
       const bottomLeft = compacted ? theme.fg("warning", " compacted ") : "";
       const bottomRight = theme.fg("dim", " /status ");
       lines[0] = fitBorder(topLeft, topRight, width, (text) => theme.fg(stateColor, text));

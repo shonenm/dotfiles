@@ -34,11 +34,16 @@ assert(runner.getShortcutDiagnostics().some(({ message }) => message.includes("c
 const available = runner.getShortcuts(keybindings.getResolvedBindings());
 assert(available.has("ctrl+s") && available.has("ctrl+r"));
 assert.deepEqual(runner.getShortcutDiagnostics(), []);
-assert(keybindings.matches("\x1bs", "app.thinking.save"));
-assert(!keybindings.matches("\x13", "app.thinking.save"));
-assert(keybindings.matches("\x1bs", "app.models.save"));
-assert(keybindings.matches("\x1bs", "app.session.toggleSort"));
-assert(keybindings.matches("\x1br", "app.session.rename"));
+assert(!Object.values(keybindings.getResolvedBindings()).flat().some(key => key.includes("alt+")));
+assert(keybindings.matches("\x1bOS", "app.message.followUp"));
+assert(!keybindings.matches("\x1bOS", "tui.input.submit"));
+assert(!keybindings.matches("\x1bOS", "tui.input.newLine"));
+assert(keybindings.matches("\x1b[15~", "app.message.dequeue"));
+for (const action of ["app.thinking.save", "app.models.save", "app.session.toggleSort"]) {
+  assert(keybindings.matches("\x1bOR", action));
+  assert(!keybindings.matches("\x13", action));
+}
+assert(keybindings.matches("\x1bOQ", "app.session.rename"));
 
 const user = (content) => ({ type: "message", message: { role: "user", content } });
 let entries = [

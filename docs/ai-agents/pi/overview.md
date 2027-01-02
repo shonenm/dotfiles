@@ -228,16 +228,17 @@ CI と `dots check` では `scripts/test-pi-statusline.sh` が画面幅ごとの
 
 | 操作 | キー |
 |---|---|
-| 1行ずつ上 / 下 | `Shift+↑` / `Shift+↓` |
-| 半画面ずつ上 / 下 | `Alt+U` / `Alt+N` |
+| スクロールモードに入る / 戻る | `Ctrl+Q`（戻るときは `Esc` も可） |
+| 1行下 / 上 | SCROLL 中の `j` / `k`。通常時も `Shift+↓` / `Shift+↑` が使える |
+| 半画面上 / 下 | SCROLL 中の `Ctrl+U` / `Ctrl+D` |
 | 1ページ上 / 下 | `PageUp` / `PageDown`（Macでは `Fn+↑` / `Fn+↓`） |
 | 前 / 次のメッセージ | `Ctrl+↑` / `Ctrl+↓`（回答も含む） |
 | 先頭 / 末尾に戻って追従 | `Ctrl+Home` / `Ctrl+End` |
-| 上端に固定したユーザー発言へ戻る | `Alt+G` またはバーをクリック |
+| 上端に固定したユーザー発言へ戻る | SCROLL 中の `p` またはバーをクリック |
 
-回答を遡ると、画面上端より前の直近のユーザー発言を1行表示する。入力欄の下書きはそのまま。末尾追従中、検索・選択中、オーバーレイ表示中は固定しない。Macでは Option を Alt（Esc+）として送る端末設定を使う。
+回答を遡ると、画面上端より前の直近のユーザー発言を1行表示する。入力欄の下書きはそのまま。末尾追従中、検索・選択中、オーバーレイ表示中は固定しない。入力枠の `SCROLL` が目印。通常時の `Ctrl+U` は行頭まで削除、`Ctrl+D` は前方削除または終了のまま。
 
-スクロールは標準の `tui.altScreen.*`。固定バーは `statusline.ts` が Pi 1.12 の fullscreen 描画・入力処理をインスタンス単位で拡張する。非公開の描画データに依存するため、更新時は `scripts/test-pi-statusline.sh` でキー・クリック・幅変更を確認する。
+ページ移動と `Shift+↑↓` は標準の `tui.altScreen.*`。固定バーは `statusline.ts` が Pi 1.12 の fullscreen 描画・入力処理をインスタンス単位で拡張する。非公開の描画データに依存するため、更新時は `scripts/test-pi-statusline.sh` でキー・クリック・幅変更を確認する。
 
 ### 表示を簡潔にする
 
@@ -248,14 +249,14 @@ CI と `dots check` では `scripts/test-pi-statusline.sh` が画面幅ごとの
 - `Ctrl+S`: 入力中の下書きを退避。入力欄が空の状態で再度押すと復元し、割り込み対応が終わってagentが停止した際も空欄なら自動復元する
 - `Ctrl+R`: 現在の会話ブランチのプロンプト履歴を検索。文字入力で絞り込み、`↑↓`で選択、`Enter`で入力欄へ復元（自動送信しない）。`Esc`で下書きを変えずに戻る。改行は復元時に保持し、同じ入力は最新の1件にまとめる
 - `Esc` を2回: `/tree` を開く。tree 内の `Ctrl+T` でツール結果を表示/非表示
-- 実行中の `Enter` はsteer、`Alt+J` は完了後のfollow-up、`Alt+↑` はキューを入力欄へ戻す。`Shift+Enter` / `Alt+Enter` は改行。`Ctrl+G` は外部エディタ、`Ctrl+X` はコピー
+- 実行中の `Enter` はsteer、`F4` は完了後のfollow-up、`F5` はキューを入力欄へ戻す。`Shift+Enter` は改行。`Ctrl+G` は外部エディタ、`Ctrl+X` はコピー
 - `/statusline off`: footerを非表示（`on`で再表示）
 - `/status`: project、model / thinking、context、background agents、表示対象のextension statusをoverlayで一覧表示
 - 入力中の既知 skill 名はアクセント色でハイライトされる（`/reload` または再起動で skill 一覧を再読込）。
 - skill 本体は `/name` または `/skill:name` で展開する。`/skills` で名前一覧。Cursor モデルでは自動カタログを出さない。
 - 会話中の mermaid は Pi 標準の `markdown.mermaid: final` で応答完成後に描画する。手描き図は `/excalidraw`。ブラウザで見たい応答は `/studio`。
 
-`Ctrl+S` / `Ctrl+R`はcustom extensionの`prompt-stash.ts` / `prompt-history.ts`が担当する。built-in shortcutとの競合警告を避けるため、thinking level保存・選択画面内のモデル選択保存・セッション並べ替えは`Alt+S`、セッション名変更は`Alt+R`へ`keybindings.json`で変更している。変更は`/reload`で反映される。
+`Ctrl+S` / `Ctrl+R`はcustom extensionの`prompt-stash.ts` / `prompt-history.ts`が担当する。built-in shortcutとの競合警告を避けるため、thinking level保存・選択画面内のモデル選択保存・セッション並べ替えは`F3`、セッション名変更は`F2`へ`keybindings.json`で変更している。モデルの並べ替えは `Shift+↑↓`、単語移動は `Ctrl+←→`、単語削除は `Ctrl+W` / `Ctrl+Delete`、文字への後方ジャンプは `F6`、貼り付け候補の切り替えは `F7`。変更は`/reload`で反映される。
 
 ### Permission gate
 
