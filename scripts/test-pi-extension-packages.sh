@@ -50,6 +50,21 @@ writeFileSync(sessionFile, [
   { type: "message", id: "message-2", parentId: "message-1", timestamp, message: { role: "assistant", content: [{ type: "text", text: "confirmed purple penguin fixture" }], api: "openai-responses", provider: "fixture", model: "fixture", timestamp: Date.now(), stopReason: "stop", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } },
 ].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
 writeFileSync(join(cwd, "fixture.ts"), "export function fixtureAnswer(value: number): number { return value + 1; }\n");
+const { resolveAsyncResumeTarget, asyncReviveRequiresRecoveryDescriptor } = await import(
+  pathToFileURL(join(subagentRoot, "src/runs/background/async-resume.js")).href
+);
+const resumeTarget = (state, sessionFile) => {
+  const id = "deadline-fixture";
+  writeFileSync(join(tmp, `${id}.json`), JSON.stringify({ runId: id, agent: "worker", mode: "single", state, cwd, sessionFile }));
+  return resolveAsyncResumeTarget({ id }, { asyncDirRoot: join(tmp, "runs"), resultsDir: tmp });
+};
+const failed = resumeTarget("failed", sessionFile);
+assert.equal(failed.kind, "revive");
+assert.equal(failed.cwd, cwd);
+assert.equal(failed.sessionFile, sessionFile);
+assert.equal(asyncReviveRequiresRecoveryDescriptor(failed), true);
+assert.throws(() => resumeTarget("failed"), /persisted session file/);
+assert.throws(() => resumeTarget("stopped", sessionFile), /stopped and cannot be resumed/);
 const probe = join(tmp, "host-alias-probe.ts");
 writeFileSync(probe, `
 import { Type as oldType } from "@sinclair/typebox";

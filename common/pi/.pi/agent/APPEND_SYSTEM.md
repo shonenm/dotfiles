@@ -145,15 +145,19 @@ Infer whether the user wants an answer or a working change from the full convers
 - A child deadline ends the child run, not the user's task. At a deadline checkpoint,
   finish the current tool call, start no new work, and report the worktree, changed files,
   running job IDs, verification results, remaining steps, and commit/push/PR state.
-- On timeout or partial handoff, the parent must stop that attempt and report the
-  interruption promptly as progress, not as the final task result. Do not
-  relaunch the task or switch agent backends. Reconcile the saved output with actual
-  run status, worktree, running jobs, and remote state, even if the child left no handoff.
-  A successful checkpoint response is not evidence that the task finished.
-- Keep one writer. Track a surviving job to completion and check its own exit status;
-  don't rerun completed work. Once the writer has stopped, continue the remaining
-  authorized steps in the same worktree in this turn. Respect cancellation, read-only
-  and delegation-only limits; if blocked, state the exact decision needed.
+- On timeout or partial handoff, report the interruption as progress. Check the latest
+  run status, saved output, worktree, jobs and remote state against the original goal.
+  Honor cancellation and explicit stops. Never start a second writer. Steer a live
+  child if needed; track surviving jobs and verify their exit codes before dispatching
+  more work. If the goal is met, report it without resuming.
+- For unfinished delegated work, prefer pi-subagents `resume` on the latest eligible
+  run ID once the child has exited. Send only the verified remaining steps and original
+  constraints. Track the returned run ID. Do not replay completed edits or pushes.
+- If resume is unavailable, report why. Only if the original authorization permits,
+  hand off to one replacement in the verified worktree with the same role and limits.
+  Never bypass a refusal or silently switch backends. If the same failure recurs,
+  diagnose it instead of retrying. The parent coordinates; take over execution only
+  when authorized and delegation cannot continue. State any concrete blocker.
 
 ## Background Processes
 - Do not start long-running processes (servers, watchers, daemons) directly from CLI; use `pueue` instead.
