@@ -2,13 +2,22 @@
 
 import {
   CustomEditor,
+  UserMessageComponent,
   VERSION,
   type ExtensionAPI,
   type ExtensionContext,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
+  compositeTuiLine,
+  Container,
+  isKeyRelease,
+  isKeyRepeat,
   matchesKey,
+  parseKey,
+  stripTerminalSequences,
+  TuiAltScreen,
+  type TUI,
   truncateToWidth,
   visibleWidth,
   type Focusable,
@@ -43,6 +52,7 @@ let currentTool = "";
 let running = false;
 let startedAt = 0;
 let compacted = false;
+let scrollMode = false;
 let branchName = "";
 let fastModels: string[] = [];
 let scopeWarning = "";
@@ -123,8 +133,167 @@ function fitBorder(left: string, right: string, width: number, paint: (text: str
   return paint("─") + lhs + paint("─".repeat(Math.max(1, width - visibleWidth(lhs) - visibleWidth(rhs) - 2))) + rhs + paint("─");
 }
 
+// Pi 1.12 exposes scroll keys but not a sticky transcript row. Use the same
+// fullscreen composition pass as "Jump to latest", never the editor or scrollback.
+type RenderedChildren = {
+  height: number;
+  children: readonly unknown[];
+  entries: readonly ({ kind: "lines"; lines: readonly string[] } | { kind: "nested"; childLines: RenderedChildren })[];
+};
+// Pi 1.10 keeps each child's flattened output on the container itself.
+type LegacyLines = {
+  children: readonly { childLines?: LegacyLines }[];
+  parts: readonly (readonly string[])[];
+  lines: readonly string[];
+};
+type PromptRow = { row: number; text: string };
+
+function promptRows(content: RenderedChildren | LegacyLines): PromptRow[] {
+  const prompts: PromptRow[] = [];
+  let row = 0;
+  function visit(group: RenderedChildren | LegacyLines) {
+    if ("parts" in group) {
+      for (const [i, lines] of group.parts.entries()) {
+        const child = group.children[i];
+        if (child instanceof UserMessageComponent) addPrompt(lines);
+        else if (child.childLines?.lines === lines) {
+          visit(child.childLines);
+          continue;
+        }
+        row += lines.length;
+      }
+      return;
+    }
+    for (const [i, entry] of group.entries.entries()) {
+      if (entry.kind === "nested") {
+        visit(entry.childLines);
+        continue;
+      }
+      if (group.children[i] instanceof UserMessageComponent) addPrompt(entry.lines);
+      row += entry.lines.length;
+    }
+  }
+  function addPrompt(lines: readonly string[]) {
+    for (const line of lines) {
+      const text = stripTerminalSequences(line).trim();
+      if (text) {
+        prompts.push({ row, text });
+        break;
+      }
+    }
+  }
+  visit(content);
+  return prompts;
+}
+
+type TranscriptView = {
+  child: { childLines?: LegacyLines; [key: symbol]: (() => RenderedChildren | undefined) | undefined };
+  contentHeight: number;
+  isFollowingEnd: boolean;
+  scrollTop: number;
+  viewportHeight: number;
+  contentLines?: RenderedChildren;
+  scrollTo(row: number): void;
+};
+type FullscreenHooks = {
+  compositeScrollToEndIndicator(screen: string[], layout: { primaryScrollView?: TranscriptView }, width: number): string[];
+  handleViewportInput(data: string): { consume: boolean } | undefined;
+  shouldDeferViewportInput(): boolean;
+  hasOverlay(): boolean;
+  hasActiveSelection(): boolean;
+  parseSgrMouseEvent(data: string): { x: number; y: number; button: number; release: boolean } | undefined;
+};
+
+function installPromptBar(tui: TUI, theme: Theme) {
+  if (!(tui instanceof TuiAltScreen)) return;
+  // The host passes a forwarding Proxy. Saving a method from it would recurse
+  // when the renderer changes. Only wrap this instance, not the shared prototype.
+  const host = tui as unknown as FullscreenHooks;
+  const base: FullscreenHooks = Object.getPrototypeOf(tui);
+  if (!base.compositeScrollToEndIndicator || !base.handleViewportInput || !base.parseSgrMouseEvent ||
+      !base.shouldDeferViewportInput || !base.hasActiveSelection || !base.hasOverlay) return;
+  // ScrollView drops its resize anchor at the end. Container still holds the
+  // last render; pi-tui does not re-export getRenderedChildLines.
+  const rendered = Object.getOwnPropertySymbols(Container.prototype).find(key => key.description === "renderedChildLines");
+  const cache = new WeakMap<RenderedChildren | LegacyLines, PromptRow[]>();
+  let halfPage = 1;
+  let target: { view: TranscriptView; row: number; width: number } | undefined;
+  const blocked = (ui: FullscreenHooks) => ui.hasOverlay() || ui.shouldDeferViewportInput() || ui.hasActiveSelection();
+  host.compositeScrollToEndIndicator = function(screen, layout, width) {
+    const result = base.compositeScrollToEndIndicator.call(this, screen, layout, width);
+    target = undefined;
+    const view = layout.primaryScrollView;
+    halfPage = Math.max(1, Math.floor((view?.viewportHeight ?? 0) / 2));
+    if (!view || view.viewportHeight < 3 || width < 12 || blocked(this) ||
+        /\x1b(?:_G|\]1337;File=)/.test(result[0] ?? "")) return result;
+    const content = view.contentLines ?? (rendered && view.child?.[rendered]?.()) ?? view.child?.childLines;
+    if (!content || ("parts" in content ? content.lines.length : content.height) !== view.contentHeight) return result;
+    let prompts = cache.get(content);
+    if (!prompts) {
+      prompts = promptRows(content);
+      cache.set(content, prompts);
+    }
+    // At the live edge several turns may fit on screen. Pin the newest one,
+    // not the first visible turn or the one just above the viewport.
+    const prompt = view.isFollowingEnd ? prompts.at(-1) :
+      prompts.findLast(p => p.row <= view.scrollTop) ?? prompts.find(p => p.row < view.scrollTop + view.viewportHeight);
+    if (!prompt) return result;
+    const available = width - 1; // Leave the scrollbar clickable.
+    const prefix = width >= 30 ? (scrollMode ? " ↑ p │ " : " ↑ ^O p │ ") : " ↑ ";
+    const label = truncateToWidth(prefix + prompt.text, available);
+    const bar = theme.bg("selectedBg", theme.fg("text", label + " ".repeat(available - visibleWidth(label))));
+    const frame = [...result];
+    frame[0] = compositeTuiLine(result[0] ?? "", bar, 0, available, width);
+    target = { view, row: prompt.row, width: available };
+    return frame;
+  };
+  host.handleViewportInput = function(data) {
+    if (!this.hasOverlay() && !this.shouldDeferViewportInput()) {
+      const exitToEnd = scrollMode && matchesKey(data, "escape");
+      if (matchesKey(data, "ctrl+o") || exitToEnd) {
+        if (!isKeyRelease(data) && !isKeyRepeat(data)) {
+          scrollMode = !scrollMode;
+          if (exitToEnd) tui.scrollToBottom();
+          tui.requestRender();
+        }
+        return { consume: true };
+      }
+      if (scrollMode) {
+        const step = matchesKey(data, "j") ? 1 : matchesKey(data, "k") ? -1 :
+          matchesKey(data, "ctrl+d") ? halfPage : matchesKey(data, "ctrl+u") ? -halfPage : 0;
+        if (step) {
+          if (!isKeyRelease(data)) tui.scrollBy(step);
+          return { consume: true };
+        }
+        if (matchesKey(data, "p")) {
+          if (target && !isKeyRelease(data)) target.view.scrollTo(target.row);
+          return { consume: true };
+        }
+        // Let native viewport keys and mouse events through, not editor commands.
+        if (parseKey(data) && !matchesKey(data, "ctrl+c"))
+          return base.handleViewportInput.call(this, data) ?? { consume: true };
+      }
+    }
+    if (target && !blocked(this)) {
+      const mouse = this.parseSgrMouseEvent(data);
+      if (mouse?.button === 0 && !mouse.release && mouse.y === 0 && mouse.x >= 0 && mouse.x < target.width) {
+        if (!isKeyRelease(data)) target.view.scrollTo(target.row);
+        return { consume: true };
+      }
+    }
+    return base.handleViewportInput.call(this, data);
+  };
+  return () => {
+    scrollMode = false;
+    if (Object.getPrototypeOf(tui) !== base) return;
+    host.compositeScrollToEndIndicator = base.compositeScrollToEndIndicator;
+    host.handleViewportInput = base.handleViewportInput;
+  };
+}
+
 function installHeader(pi: ExtensionAPI, ctx: ExtensionContext): void {
-  ctx.ui.setHeader((_tui, theme) => ({
+  ctx.ui.setHeader((tui, theme) => ({
+    dispose: installPromptBar(tui, theme),
     render(width: number): string[] {
       const mark = theme.bold(theme.fg("accent", "π"));
       const title = theme.bold(theme.fg("text", pi.getSessionName() || basename(ctx.cwd)));
@@ -149,9 +318,10 @@ function installEditor(pi: ExtensionAPI, ctx: ExtensionContext): void {
       const theme = ctx.ui.theme;
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
       const state = currentTool ? ` TOOL · ${currentTool} · ${elapsed}s ` : running ? " RUN " : " ASK ";
-      const stateColor = running ? "accent" : "muted";
-      const topLeft = theme.bold(theme.fg(stateColor, state));
-      const topRight = theme.fg("dim", running ? " Esc stop · Enter steer · Alt+J queue " : "");
+      const stateColor = scrollMode ? "warning" : running ? "accent" : "muted";
+      const topLeft = theme.bold(theme.fg(stateColor, scrollMode ? " SCROLL " : state));
+      const topRight = theme.fg("dim", scrollMode ? " j/k · ^U/^D · p prompt · Esc input " :
+        running ? " Esc stop · Enter steer · F4 queue " : " ^O scroll ");
       const bottomLeft = compacted ? theme.fg("warning", " compacted ") : "";
       const bottomRight = theme.fg("dim", " /status ");
       lines[0] = fitBorder(topLeft, topRight, width, (text) => theme.fg(stateColor, text));
@@ -393,7 +563,9 @@ function installFooter(pi: ExtensionAPI, ctx: ExtensionContext): void {
         const branch = branchName || basename(ctx.cwd);
         const path = width >= 120 && branchName ? theme.fg("dim", basename(ctx.cwd)) + minor : "";
         const left = theme.fg(dirtyState ? "warning" : "border", (dirtyState ? "*" : "") + branch);
-        const line = balanceLine(visibleWidth(path + left + right) + 3 <= width ? path + left : left, right, width);
+        const badge = scrollMode ? theme.bg("selectedBg", theme.bold(theme.fg("warning", " SCROLL "))) : "";
+        const location = visibleWidth(badge + path + left + right) + 3 <= width ? path + left : left;
+        const line = truncateToWidth(badge + balanceLine(location, right, Math.max(0, width - visibleWidth(badge))), width);
         const alerts = latestStatuses.filter(s => /\b(error|failed|blocked|approval required|waiting for input)\b/i.test(s));
         return alerts.length ? [theme.fg("warning", truncateToWidth(alerts.join(" · "), width)), line] : [line];
       },
