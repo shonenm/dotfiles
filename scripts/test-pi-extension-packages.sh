@@ -8,6 +8,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home" "$tmp/agent/extensions" "$tmp/agent/sessions" "$tmp/project"
 cp "$root/common/pi/.pi/agent/extensions/pi-better-openai.json" "$tmp/agent/extensions/"
+mkdir -p "$tmp/agent/extensions/subagent"
+cp "$root/common/pi/.pi/agent/extensions/subagent/config.json" "$tmp/agent/extensions/subagent/"
 cp "$root/common/pi/.pi/agent/hermes-memory-config.json" "$tmp/agent/"
 HOME="$tmp/home" PI_CODING_AGENT_DIR="$tmp/agent" PI_VCC_CONFIG_PATH="$tmp/vcc.json" \
 node --input-type=module - "$root" "$pi_package" "$agent_home" "$tmp" "$pi_ai_package" <<'JS'
@@ -28,6 +30,11 @@ const memoryRoot = join(agentHome, ".pi/agent/git/github.com/chandra447/pi-herme
 const agentRoot = join(agentHome, ".pi/agent/git/github.com/meirm/pi-agent-extensions");
 const extRoot = join(agentHome, ".pi/agent/git/github.com/tomsej/pi-ext");
 const fastRoot = join(agentHome, ".pi/agent/npm/node_modules/pi-better-openai");
+const subagentRoot = join(agentHome, ".pi/agent/npm/node_modules/pi-subagents");
+const { loadConfig } = await import(pathToFileURL(join(subagentRoot, "src/extension/config.js")).href);
+const subagentConfig = loadConfig();
+assert.equal(subagentConfig.checkpointBeforeDeadlineMs, 360_000);
+assert.equal(subagentConfig.timeoutMs, undefined);
 assert.equal(JSON.parse(readFileSync(join(fastRoot, "package.json"), "utf8")).version, "0.1.22");
 for (const packageRoot of [memoryRoot, agentRoot, fastRoot]) {
   const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));

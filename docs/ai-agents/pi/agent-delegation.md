@@ -116,6 +116,14 @@ model streamingとtool eventのたびにdeadlineをresetする。wall-clock runt
 {"timestamp":"2026-05-24T...","difficulty":"high","task":"review auth module","taskId":"0"}
 ```
 
+## pi-subagents の期限と引き継ぎ
+
+単独の非同期実行では、既定の期限（30分）の6分前に `~/.pi/agent/extensions/subagent/config.json` の `checkpointBeforeDeadlineMs` で子に引き継ぎを求める。最長5分の foreground bash が終わってから報告する時間を1分見込む。設定は `settings.json` の `subagents` ではなく、拡張の起動時に読み込む。期限の延長だけでは、検査中に子が終了した場合に親が作業を取りこぼす問題は残る。
+
+[pi-subagents の仕様](https://github.com/nicobailon/pi-subagents/blob/main/docs/configuration.md#checkpointbeforedeadlinems)では、通知はツール呼び出しを中断しない。通知までの時間が1秒未満なら発行されず、同期実行や複合実行にも適用されない。報告が届かないまま期限を迎えることもある。
+
+親は `APPEND_SYSTEM.md` の Delegation handoff に従う。例えば競合解消後に子が終了した場合、実行中の検査を引き継ぎ、終了コードと差分を確かめる。承認済みの push が未実施なら親が続ける。応答が途切れても push 済みの可能性があるため、[副作用のある操作の再試行](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)の前にリモートの SHA を照合する。
+
 ## pi-subagents vs agent-delegation.ts
 
 | | pi-subagents | agent-delegation.ts |
