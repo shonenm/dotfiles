@@ -205,7 +205,7 @@ function installPromptBar(tui: TUI, theme: Theme) {
     target = undefined;
     const view = layout.primaryScrollView;
     halfPage = Math.max(1, Math.floor((view?.viewportHeight ?? 0) / 2));
-    if (!view || (!scrollMode && view.isFollowingEnd) || view.viewportHeight < 3 || width < 12 || blocked(this) ||
+    if (!view || view.viewportHeight < 3 || width < 12 || blocked(this) ||
         /\x1b(?:_G|\]1337;File=)/.test(result[0] ?? "")) return result;
     const content = view.contentLines ?? (rendered && view.child?.[rendered]?.());
     if (!content || content.height !== view.contentHeight) return result;
@@ -214,9 +214,11 @@ function installPromptBar(tui: TUI, theme: Theme) {
       prompts = promptRows(content);
       cache.set(content, prompts);
     }
-    const prompt = prompts.findLast(p => p.row <= view.scrollTop) ??
-      (scrollMode ? prompts.find(p => p.row < view.scrollTop + view.viewportHeight) : undefined);
-    if (!prompt || (!scrollMode && prompt.row === view.scrollTop)) return result;
+    // At the live edge several turns may fit on screen. Pin the newest one,
+    // not the first visible turn or the one just above the viewport.
+    const prompt = view.isFollowingEnd ? prompts.at(-1) :
+      prompts.findLast(p => p.row <= view.scrollTop) ?? prompts.find(p => p.row < view.scrollTop + view.viewportHeight);
+    if (!prompt) return result;
     const available = width - 1; // Leave the scrollbar clickable.
     const prefix = width >= 30 ? (scrollMode ? " ↑ p │ " : " ↑ ^O p │ ") : " ↑ ";
     const label = truncateToWidth(prefix + prompt.text, available);
