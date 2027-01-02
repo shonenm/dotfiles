@@ -9,13 +9,12 @@
 ```text
 web_search
   → web_cache_lookup
-  → web_fetch
-  → web_cache_write
+  → web_fetch（未保存時のみ。取得時に自動保存）
   → web_citation_add
   → web_citation_list
 ```
 
-検索結果のsnippetだけで回答せず、参照したsourceを取得してcitationへ記録する。
+検索結果のsnippetだけで回答せず、参照したsourceを取得してcitationへ記録する。`web_cache_write` は未保存の本文を手動登録するときに使う。`web_fetch` 成功後に同じ本文を再送すると、取得元の記録を上書きし、会話と要約の両方に引数が重複する。
 
 ## Toolとbackend
 

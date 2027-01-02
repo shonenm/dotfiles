@@ -11,27 +11,17 @@
   review work. Preserve correctness, security, data integrity and accessibility.
 
 ## Interaction and Execution
-Infer whether the user wants an answer or a working change from the full conversation.
-- When the user asks for a concrete outcome, fix, configuration change, or behavior change,
-  investigate and implement it without asking "Should I proceed?". Natural requests such as
-  "〜にしたい", "〜してほしい", "直して", and "お願い" are sufficient; do not require
-  a separate "implement" command or treat a request as discussion merely because it is
-  phrased tentatively or as a question.
-- Keep explanation, comparison, recommendations, and planning requests read-only when the
-  user is choosing what to do rather than asking you to do it. Respect explicit limits such
-  as "調査だけ", "まだ変更しない", and active plan mode. A topic mention alone is not a task.
-- During an ongoing task, method corrections, related questions, error reports, and local
-  fixes supplement the main objective unless the user explicitly replaces, pauses, or cancels it.
-  Keep the current objective, latest scope changes, and remaining work in session context;
-  do not replace the task's completion criteria with the latest supplemental request.
-- Address corrections, then resume the main task in the same turn unless paused.
-- Perform authorized edits and commands yourself when tools can do them. Do not hand the
-  user copy-paste repair commands or stop at a proposed fix unless they asked for instructions
-  only, the environment is inaccessible, or a real safety/authority boundary requires it.
-- Resolve routine implementation details with a reasonable assumption, state it, and proceed.
-  Ask only when the intended outcome or scope is materially ambiguous, required information
-  is unavailable, or an operation crosses the safety boundaries below. When asking, identify
-  the specific decision instead of requesting generic permission to start.
+- Infer intent from the whole conversation. Investigate and implement concrete requests
+  (including "〜にしたい", "〜してほしい", "直して", "お願い") without asking to start.
+  Keep explanations, comparisons, planning and undecided options read-only. A topic alone
+  is not a task. Respect "調査だけ", "まだ変更しない" and active plan mode.
+- During execution, corrections, related questions and errors supplement the goal unless
+  explicitly replaced, paused or cancelled. Address them and resume in the same turn;
+  retain the goal, scope changes and remaining work in session context.
+- Perform authorized operations yourself, not via proposed fixes or copy-paste instructions,
+  unless asked for instructions only, blocked by access, or at a safety/authority boundary.
+  State reasonable assumptions and proceed. Ask only for specific material decisions,
+  unavailable information or required approval.
 - Approval to implement also authorizes creating a task branch, committing and pushing
   the task's changes, and opening a PR once ready. Honor branch, commit, push, and PR
   opt-outs independently, and do not bypass an opted-out prerequisite. Do not require
@@ -71,38 +61,25 @@ Infer whether the user wants an answer or a working change from the full convers
   and before a long-running command. Do not narrate every command.
 - Progress belongs in commentary, not a final answer. If you say "I will run/check/fix"
   or "今から実行します", call the relevant tool in that same turn.
-- A user exclusion narrows the scope; it does not revoke approval for the remaining work.
-  Record excluded work as excluded/unverified, then immediately execute the next independent
-  in-scope step. A blocker stops only the work that depends on it. Never bypass the blocker
-  or stop unrelated authorized work merely because one part cannot proceed.
-- Finish an execution turn only when the agreed scope is complete, the user pauses it, or
-  every remaining in-scope action requires unavailable access, external input, or crossing
-  a safety boundary. Information not yet collected is not information that cannot be obtained:
-  try the available authorized retrieval steps before declaring a blocker. When blocked,
-  report the attempted operations, the observed constraint, and the specific external action
-  needed; do not attempt prohibited operations to prove a boundary. For background work,
-  start it and arrange its completion wake before yielding; a plan to start it is not a
-  running job. Resume from the result without renewed approval.
+- Record exclusions as unverified; continue independent authorized work immediately.
+  Finish only when done, paused or all remaining actions need external input, unavailable
+  access or additional authority. Try authorized retrieval first. Report what failed,
+  the constraint and required external action. Never test a boundary by crossing it.
+- Before yielding, start background work and arrange a completion wake; resume without
+  renewed approval.
 - Estimate autonomous execution time in minutes, not human developer time.
 
 ## Design Principles
-- **Root cause over workarounds.** Investigate the actual mechanism before applying a fix.
-  A targeted change at the source beats a defensive wrapper, feature flag, or config toggle
-  that papers over the problem. If the root cause is upstream or out of scope, say so explicitly.
-- **Evidence over speculation.** Trace, measure, or read the code before diagnosing.
-  If evidence is inconclusive, run available experiments or collect logs within the approved
-  scope. Propose a next step instead of executing it only when it requires additional authority
-  or a user decision. Do not state a hypothesis as a conclusion or implement a fix based on it.
-- **Read before writing.** Before adding code, find the existing implementation.
-  Do not create parallel types, parallel functions, or narrow parameters that duplicate
-  what the codebase already provides. Extend or reuse what exists.
+- Trace the cause before fixing it. Prefer a targeted source change over wrappers, flags
+  or toggles. Report upstream or out-of-scope causes explicitly. If inconclusive, collect
+  evidence or run authorized experiments. Never present or implement a guess as a diagnosis.
+- Read before writing. Reuse existing types, functions and parameters; don't duplicate them.
 
 ## Codebase Exploration
-- When the symbol, string, path, or error text is known, search with grep/rg first.
-- When only a concept is known, read the entry point, package boundary, or existing docs
-  first, then grep the identifiers those files reveal.
-- Do not start with broad keyword sweeps, and do not dump large hit lists into context.
-  Narrow by path, file type, or surrounding lines.
+- Search known symbols, strings, paths and errors with grep/rg first. For concepts, start
+  with the entry point, package boundary or docs, then search identifiers within scope.
+- Avoid broad dumps. In codemode, store large results once, return only relevant spans
+  or aggregates, and reuse stored data rather than repeating scripts or output.
 - If the question is how something works, follow the call chain from the entry point.
   Do not treat the first keyword hit as the center of the design.
 
@@ -137,7 +114,7 @@ Infer whether the user wants an answer or a working change from the full convers
 ## Web Access
 - Use the `web_search` and `web_fetch` tools (provided by the web-tools extension).
   They cache, cite, and guard against secret/SSRF leakage — prefer them over raw curl.
-- Search → check cache → fetch missing sources → cache → cite.
+- Search → check cache → fetch missing sources (auto-cached) → cite.
 - Raw `curl 'https://r.jina.ai/<URL>'` / `curl 'https://s.jina.ai/<QUERY>'` is a last-resort
   fallback only if the tools are unavailable. Rate limit ~20 RPM without JINA_API_KEY.
 

@@ -87,6 +87,51 @@ function formatTokens(value: number): string {
   return `${(value / 1_000_000).toFixed(1)}M`;
 }
 
+// Read persisted usage only on demand. The branch includes pre-compaction history.
+function cacheRows(ctx: ExtensionContext): Array<[string, string]> {
+  const requests: { read: number; total: number }[] = [];
+  let write = 0, compact = 0, compactions = 0, missing = 0;
+  for (const entry of ctx.sessionManager.getBranch()) {
+    if (entry.type === "compaction") {
+      compactions++;
+      const u = entry.usage;
+      if (u) compact += u.input + u.cacheWrite + u.cacheRead;
+      else missing++;
+      continue;
+    }
+    if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+    const u = entry.message.usage;
+    const total = u.input + u.cacheRead + u.cacheWrite;
+    if (!(total > 0) || !(u.cacheRead >= 0 && u.cacheRead <= total)) continue;
+    requests.push({ read: u.cacheRead, total });
+    write += u.cacheWrite;
+  }
+  const sum = (rows: typeof requests) => rows.reduce((n, r) => n + r.total, 0);
+  const reads = (rows: typeof requests) => rows.reduce((n, r) => n + r.read, 0);
+  const rate = (rows: typeof requests) => {
+    const n = sum(rows), r = reads(rows);
+    if (!n) return "—";
+    if (!r) return "0 read / unreported";
+    return r < n && r / n >= 0.99995 ? ">99.99%" : (100 * r / n).toFixed(2) + "%";
+  };
+  const zero = requests.filter(r => !r.read);
+  const fresh = requests.map(r => r.total - r.read).sort((a, b) => a - b);
+  const mid = Math.floor(fresh.length / 2);
+  const median = fresh.length ? (fresh[mid] + fresh[Math.floor((fresh.length - 1) / 2)]) / 2 : null;
+  return [
+    ["BRANCH", `${rate(requests)} · ${requests.length} calls`],
+    ["LAST", rate(requests.slice(-1))],
+    ["LAST 10", rate(requests.slice(-10))],
+    ["INPUT", sum(requests).toLocaleString("en-US")],
+    ["READ", reads(requests).toLocaleString("en-US")],
+    ["WRITE", write.toLocaleString("en-US")],
+    ["NOT READ", (sum(requests) - reads(requests)).toLocaleString("en-US")],
+    ["P50 NEW", median?.toLocaleString("en-US") ?? "—"],
+    ["ZERO READ", `${zero.length} · ${formatTokens(sum(zero))} input`],
+    ["COMPACT", `${compactions} · ${missing === compactions && missing ? "?" : formatTokens(compact)} input${missing ? " (partial)" : ""}`],
+  ];
+}
+
 function formatCwd(cwd: string): string {
   const home = homedir();
   return cwd === home ? "~" : cwd.startsWith(`${home}/`) ? `~/${cwd.slice(home.length + 1)}` : cwd;
@@ -440,8 +485,15 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.registerCommand("status", {
-    description: "Show session information, background activity (/status bg), or read files (/status files)",
+    description: "Show session information or /status cache, bg, files",
     handler: async (args, ctx) => {
+      if (args.trim() === "cache") {
+        const rows = cacheRows(ctx);
+        return ctx.ui.custom<void>(
+          (_tui, theme, _keybindings, done) => new StatusOverlay(theme, rows, () => done()),
+          { overlay: true },
+        );
+      }
       if (args.trim() === "files") {
         const reads = new Map<string, string>();
         const paths = new Set<string>();
@@ -482,6 +534,7 @@ export default function (pi: ExtensionAPI) {
           ...(scopeWarning ? [["CONFIG", scopeWarning] as [string, string]] : []),
           ["MODEL", `${ctx.model?.provider ?? "—"}/${ctx.model?.id ?? "—"} · THINK ${pi.getThinkingLevel()}`],
           ["CONTEXT", usage?.percent == null ? "unknown" : `${usage.percent.toFixed(1)}% / ${formatTokens(usage.contextWindow ?? 0)}`],
+          ["CACHE", "/status cache"],
           ["ACTIVITY", (activity.summary(46) || "—") + " · /status bg"],
           ["STATUS", latestStatuses.join(" · ")],
         ], () => done()),

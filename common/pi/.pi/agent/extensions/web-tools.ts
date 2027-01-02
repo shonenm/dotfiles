@@ -252,8 +252,7 @@ export default function (pi: ExtensionAPI) {
     name: "web_search",
     label: "Web Search",
     description:
-      "Search the web for information. Uses local SearXNG first (no rate limits, private), " +
-      "falls back to Jina AI Search. Never rely on snippets alone; use web_fetch to retrieve full content.",
+      "Discover sources via SearXNG, then Jina. Verify snippets against full sources.",
     promptSnippet: "Search the web for information (SearXNG → Jina fallback)",
     promptGuidelines: [
       "Use web_search for discovery only — never rely on snippets alone. Always fetch source content with web_fetch.",
@@ -318,12 +317,10 @@ export default function (pi: ExtensionAPI) {
     name: "web_fetch",
     label: "Web Fetch",
     description:
-      "Fetch and convert a web page to clean markdown. Uses Jina Reader first (best quality), " +
-      "falls back to raw HTTP fetch. Always check cache with web_cache_lookup before fetching.",
+      "Fetch markdown via Jina Reader or raw HTTP and automatically cache it.",
     promptSnippet: "Fetch a URL and convert to clean markdown (Jina Reader → raw fallback)",
     promptGuidelines: [
-      "Use web_cache_lookup before web_fetch to avoid redundant requests.",
-      "Use web_cache_write after web_fetch to cache the result.",
+      "Check web_cache_lookup first; web_fetch saves the result automatically.",
       "Use web_citation_add for every fetched source.",
     ],
     parameters: Type.Object({
@@ -383,9 +380,11 @@ export default function (pi: ExtensionAPI) {
 
       // Auto-cache
       const cacheFile = join(CACHE_DIR, `${urlHash(url)}.md`);
+      let cached: string | undefined;
       try {
         const cacheEntry = `# ${url}\n## Fetched: ${new Date().toISOString()}\n## Backend: ${backend}\n\n${content}`;
         writeFileSync(cacheFile, cacheEntry);
+        cached = cacheFile;
       } catch { /* cache write failure is non-fatal */ }
 
       updateStats("fetchCount");
@@ -396,7 +395,7 @@ export default function (pi: ExtensionAPI) {
         details: {
           backend,
           url: url.slice(0, 200),
-          cached: cacheFile,
+          cached,
           contentLength: content.length,
         },
       };
@@ -447,7 +446,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "web_cache_write",
     label: "Web Cache Write",
-    description: "Store fetched content in the local cache for future lookup.",
+    description: "Manually cache content not already saved by web_fetch.",
     promptSnippet: "Store content in the local web cache",
     parameters: Type.Object({
       url: Type.String({ description: "Source URL" }),

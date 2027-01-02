@@ -239,6 +239,7 @@ try {
 case "$*" in
   *localhost:8899*) printf '%s' "$FIXTURE_RESULTS" ;;
   *s.jina.ai*) echo 'https://github.com/example/pi' ;;
+  *r.jina.ai*) printf '%s' "$FIXTURE_PAGE" ;;
   *) exit 1 ;;
 esac
 `, { mode: 0o755 });
@@ -247,6 +248,17 @@ esac
     process.env.FIXTURE_RESULTS = JSON.stringify({ results });
     return search.execute("fixture", { query, num: 1 }, undefined, undefined, ctx);
   };
+  const web = runtime.extensions.find(extension => extension.tools.has("web_fetch")).tools;
+  const fetch = web.get("web_fetch").definition;
+  assert(!fetch.promptGuidelines.some(line => line.includes("web_cache_write")));
+  process.env.FIXTURE_PAGE = "Cached fixture ".repeat(20);
+  const source = { url: "https://192.0.2.1/example" };
+  const fetched = await fetch.execute("fixture", source, undefined, undefined, ctx);
+  assert(fetched.details.cached);
+  const hit = await web.get("web_cache_lookup").definition.execute("fixture", source, undefined, undefined, ctx);
+  assert(hit.details.cached);
+  assert(hit.content[0].text.includes(process.env.FIXTURE_PAGE.trim()));
+  assert(hit.content[0].text.includes("## Backend: jina"));
   const wrong = { url: "https://github.com.invalid/signin", title: "Pi extensions" };
   const good = { url: "https://docs.github.com/pi", title: "Pi extensions", content: "Guide", engine: "github", parsed_url: ["redundant"] };
   assert.equal((await query([], "pi extensions")).details.backend, "jina");

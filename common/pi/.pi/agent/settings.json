@@ -75,6 +75,9 @@
     "autoResize": true,
     "blockImages": false
   },
+  "notices": {
+    "cacheMisses": true
+  },
   "warnings": {
     "anthropicExtraUsage": true
   },
