@@ -11,6 +11,7 @@ import {
 import {
   compositeTuiLine,
   Container,
+  Editor,
   isKeyRelease,
   isKeyRepeat,
   matchesKey,
@@ -231,9 +232,19 @@ function installPromptBar(tui: TUI, theme: Theme) {
     return frame;
   };
   host.handleViewportInput = function(data) {
+    const toggle = matchesKey(data, "ctrl+o");
+    if (toggle && !scrollMode && !this.isOverlayFocused() && !isKeyRelease(data) && !isKeyRepeat(data)) {
+      // A pending Tab or @ request can otherwise open after Ctrl+O and
+      // redirect j/k and Ctrl+D/U to the draft via capturesViewportInput.
+      const focused = tui.getFocusedComponent();
+      if (focused instanceof Editor) {
+        const cancel = Reflect.get(focused, "cancelAutocomplete");
+        if (typeof cancel === "function") cancel.call(focused);
+      }
+    }
     if (!this.isOverlayFocused() && !this.shouldDeferViewportInput()) {
       const exitToEnd = scrollMode && matchesKey(data, "escape");
-      if (matchesKey(data, "ctrl+o") || exitToEnd) {
+      if (toggle || exitToEnd) {
         if (!isKeyRelease(data) && !isKeyRepeat(data)) {
           scrollMode = !scrollMode;
           if (exitToEnd) tui.scrollToBottom();
