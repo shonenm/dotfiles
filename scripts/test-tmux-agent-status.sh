@@ -77,6 +77,17 @@ export AGENT_STATUS_DIR="$TMP/status"
 mkdir -p "$XDG_RUNTIME_DIR" "$AGENT_STATUS_DIR"
 start_server "$SOCK_A" alpha
 use_server "$SOCK_A"
+badge() {
+  DOTFILES_SHARED_DIR="$TMP/empty" XDG_CACHE_HOME="$TMP/cache" "$ROOT/scripts/tmux-claude-badge.sh" window 0 focused alpha
+}
+tmux select-pane -T "π BG:2 · demo"
+assert_eq "$(badge)" "" "ignore unrelated titles"
+tmux set-option -p @agent_provider pi
+assert_eq "$(badge)" " πBG:2 " "Pi background"
+tmux select-pane -T "π ⚠ · demo"
+assert_eq "$(badge)" " π⚠ " "Pi approval"
+tmux set-option -pu @agent_provider
+tmux select-pane -T test
 
 PANE="$ROOT/scripts/tmux-claude-pane.sh"
 INDEX="$ROOT/scripts/tmux-agent-index.sh"

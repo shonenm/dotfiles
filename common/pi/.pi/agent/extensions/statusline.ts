@@ -18,10 +18,12 @@ import {
   stripTerminalSequences,
   TuiAltScreen,
   type TUI,
+  type TuiMouseEvent,
   truncateToWidth,
   visibleWidth,
   type Focusable,
 } from "@earendil-works/pi-tui";
+import { Activity } from "./lib/activity.ts";
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -57,7 +59,7 @@ let branchName = "";
 let fastModels: string[] = [];
 let scopeWarning = "";
 let latestStatuses: string[] = [];
-let agentStatus = { running: 0, queued: 0 };
+const activity = new Activity();
 
 function checkGitDirty(): boolean {
   try {
@@ -69,27 +71,8 @@ function checkGitDirty(): boolean {
   } catch { return false; }
 }
 
-function refreshAgents(): void {
-  let active = 0, queued = 0;
-  try {
-    const data = JSON.parse(execSync("pueue status --json", {
-      encoding: "utf-8",
-      timeout: 1500,
-      stdio: ["pipe", "pipe", "ignore"],
-    }));
-    const tasks = (data.tasks ?? {}) as Record<string, { label?: string; status?: unknown }>;
-    for (const task of Object.values(tasks)) {
-      if (task?.label !== "pi-delegate") continue;
-      const state = typeof task.status === "string" ? task.status : Object.keys(task.status ?? {})[0];
-      if (state === "Running") active++;
-      else if (state === "Queued" || state === "Paused") queued++;
-    }
-  } catch { /* pueue unavailable */ }
-  agentStatus = { running: active, queued };
-}
-
 function refreshSnapshot(): void {
-  refreshAgents();
+  void activity.refresh(true);
   const now = Date.now();
   if (now - lastDirtyCheck > DIRTY_CHECK_INTERVAL_MS) {
     dirtyState = checkGitDirty();
@@ -199,7 +182,7 @@ type FullscreenHooks = {
   compositeScrollToEndIndicator(screen: string[], layout: { primaryScrollView?: TranscriptView }, width: number): string[];
   handleViewportInput(data: string): { consume: boolean } | undefined;
   shouldDeferViewportInput(): boolean;
-  hasOverlay(): boolean;
+  isOverlayFocused(): boolean;
   hasActiveSelection(): boolean;
   parseSgrMouseEvent(data: string): { x: number; y: number; button: number; release: boolean } | undefined;
 };
@@ -211,14 +194,14 @@ function installPromptBar(tui: TUI, theme: Theme) {
   const host = tui as unknown as FullscreenHooks;
   const base: FullscreenHooks = Object.getPrototypeOf(tui);
   if (!base.compositeScrollToEndIndicator || !base.handleViewportInput || !base.parseSgrMouseEvent ||
-      !base.shouldDeferViewportInput || !base.hasActiveSelection || !base.hasOverlay) return;
+      !base.shouldDeferViewportInput || !base.hasActiveSelection || !base.isOverlayFocused) return;
   // ScrollView drops its resize anchor at the end. Container still holds the
   // last render; pi-tui does not re-export getRenderedChildLines.
   const rendered = Object.getOwnPropertySymbols(Container.prototype).find(key => key.description === "renderedChildLines");
   const cache = new WeakMap<RenderedChildren | LegacyLines, PromptRow[]>();
   let halfPage = 1;
   let target: { view: TranscriptView; row: number; width: number } | undefined;
-  const blocked = (ui: FullscreenHooks) => ui.hasOverlay() || ui.shouldDeferViewportInput() || ui.hasActiveSelection();
+  const blocked = (ui: FullscreenHooks) => ui.isOverlayFocused() || ui.shouldDeferViewportInput() || ui.hasActiveSelection();
   host.compositeScrollToEndIndicator = function(screen, layout, width) {
     const result = base.compositeScrollToEndIndicator.call(this, screen, layout, width);
     target = undefined;
@@ -248,7 +231,7 @@ function installPromptBar(tui: TUI, theme: Theme) {
     return frame;
   };
   host.handleViewportInput = function(data) {
-    if (!this.hasOverlay() && !this.shouldDeferViewportInput()) {
+    if (!this.isOverlayFocused() && !this.shouldDeferViewportInput()) {
       const exitToEnd = scrollMode && matchesKey(data, "escape");
       if (matchesKey(data, "ctrl+o") || exitToEnd) {
         if (!isKeyRelease(data) && !isKeyRepeat(data)) {
@@ -317,7 +300,7 @@ function installEditor(pi: ExtensionAPI, ctx: ExtensionContext): void {
       if (lines.length < 2) return lines;
       const theme = ctx.ui.theme;
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      const state = currentTool ? ` TOOL · ${currentTool} · ${elapsed}s ` : running ? " RUN " : " ASK ";
+      const state = currentTool ? ` TOOL · ${currentTool}${activity.tools.size > 1 ? " +" + (activity.tools.size - 1) : ""} · ${elapsed}s ` : running ? " RUN " : " ASK ";
       const stateColor = scrollMode ? "warning" : running ? "accent" : "muted";
       const topLeft = theme.bold(theme.fg(stateColor, scrollMode ? " SCROLL " : state));
       const topRight = theme.fg("dim", scrollMode ? " j/k · ^U/^D · p prompt · Esc input " :
@@ -332,6 +315,47 @@ function installEditor(pi: ExtensionAPI, ctx: ExtensionContext): void {
   };
   factory.__piUiShell = true;
   ctx.ui.setEditorComponent(factory);
+}
+
+let panelOpen = false;
+async function showActivity(ctx: ExtensionContext) {
+  if (panelOpen) return;
+  panelOpen = true;
+  try {
+    await ctx.ui.custom<void>((tui, theme, _keys, done) => {
+      let selected = 0;
+      let detail = false;
+      let selectedKey: string | undefined;
+      return {
+        invalidate() {},
+        handleInput(data: string) {
+          if (isKeyRelease(data)) return;
+          if (matchesKey(data, "escape") || data === "q") return done();
+          if (data === "j" || matchesKey(data, "down")) selected++;
+          else if (data === "k" || matchesKey(data, "up")) selected--;
+          else if (matchesKey(data, "enter")) detail = !detail;
+          else if (data === "a") activity.acknowledge(selectedKey);
+          tui.requestRender();
+        },
+        render(width: number) {
+          const rows = activity.rows();
+          const page = Math.max(1, Math.min(14, (tui.terminal?.rows ?? 24) - 7));
+          selected = Math.max(0, Math.min(selected, rows.length - 1));
+          const first = Math.max(0, selected - page + 1);
+          selectedKey = rows[selected]?.key;
+          const lines = [theme.bold("ACTIVITY · " + (activity.summary(width) || "no tracked jobs"))];
+          if (!rows.length) lines.push("No tracked jobs · /subagents-fleet · /workflows · /loop");
+          for (const [i, row] of rows.slice(first, first + page).entries()) {
+            const active = i + first === selected;
+            lines.push(active ? theme.fg("accent", "› " + row.label) : "  " + row.label);
+            if (active && detail) lines.push("  " + row.detail);
+          }
+          lines.push(theme.fg("dim", "j/k move · Enter details · a acknowledge failure · Esc close"));
+          return lines.map(line => truncateToWidth(line, width));
+        },
+      };
+    }, { overlay: true, overlayOptions: { width: "90%", maxHeight: "90%" } });
+  } finally { panelOpen = false; }
 }
 
 class StatusOverlay implements Focusable {
@@ -376,13 +400,16 @@ class StatusOverlay implements Focusable {
 
 export default function (pi: ExtensionAPI) {
   let closed = false;
-  pi.on("session_shutdown", () => {
+  let generation = 0;
+  pi.on("session_shutdown", event => {
     closed = true;
+    generation++;
+    activity.stop(event.reason === "reload");
   });
 
   function setTabTitle(ctx: ExtensionContext, state: string): void {
     if (closed || !ctx.hasUI) return;
-    ctx.ui.setTitle(`π ${state} · ${pi.getSessionName() || basename(ctx.cwd)}`);
+    ctx.ui.setTitle(`π ${activity.titleState(state)} · ${pi.getSessionName() || basename(ctx.cwd)}`);
   }
 
   pi.registerCommand("statusline", {
@@ -407,7 +434,7 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.registerCommand("status", {
-    description: "Show session information or pick a previously read file (/status files)",
+    description: "Show session information, background activity (/status bg), or read files (/status files)",
     handler: async (args, ctx) => {
       if (args.trim() === "files") {
         const reads = new Map<string, string>();
@@ -431,7 +458,14 @@ export default function (pi: ExtensionAPI) {
         if (path) ctx.ui.pasteToEditor(path);
         return;
       }
-      refreshSnapshot();
+      const token = generation;
+      await activity.refresh();
+      if (closed || token !== generation) return;
+      if (args.trim() === "bg") {
+        await activity.peers();
+        if (!closed && token === generation) await showActivity(ctx);
+        return;
+      }
       const usage = ctx.getContextUsage();
       await ctx.ui.custom<void>(
         (_tui, theme, _keybindings, done) => new StatusOverlay(theme, [
@@ -442,7 +476,7 @@ export default function (pi: ExtensionAPI) {
           ...(scopeWarning ? [["CONFIG", scopeWarning] as [string, string]] : []),
           ["MODEL", `${ctx.model?.provider ?? "—"}/${ctx.model?.id ?? "—"} · THINK ${pi.getThinkingLevel()}`],
           ["CONTEXT", usage?.percent == null ? "unknown" : `${usage.percent.toFixed(1)}% / ${formatTokens(usage.contextWindow ?? 0)}`],
-          ["AGENTS", `running ${agentStatus.running} · queued ${agentStatus.queued}`],
+          ["ACTIVITY", (activity.summary(46) || "—") + " · /status bg"],
           ["STATUS", latestStatuses.join(" · ")],
         ], () => done()),
         { overlay: true },
@@ -452,6 +486,9 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => {
     closed = false;
+    if (!ctx.hasUI) return;
+    activity.start(pi, ctx);
+    activity.title = () => setTabTitle(ctx, currentTool || (running ? "RUN" : dirtyState ? "●" : "READY"));
     compacted = false;
     running = false;
     currentTool = "";
@@ -491,16 +528,22 @@ export default function (pi: ExtensionAPI) {
   pi.on("tool_execution_start", async (event, ctx) => {
     currentTool = event.toolName;
     startedAt = Date.now();
+    activity.tools.set(event.toolCallId, { name: currentTool, since: startedAt });
     setTabTitle(ctx, event.toolName);
   });
 
-  pi.on("tool_execution_end", async (_event, ctx) => {
-    currentTool = "";
-    setTabTitle(ctx, "RUN");
+  pi.on("tool_execution_end", async (event, ctx) => {
+    activity.tools.delete(event.toolCallId);
+    const last = [...activity.tools.values()].at(-1);
+    currentTool = last?.name ?? "";
+    startedAt = last?.since ?? 0;
+    if (event.toolName === "delegate_agent" || event.toolName === "bash") void activity.refresh(true);
+    setTabTitle(ctx, currentTool || "RUN");
   });
 
   pi.on("agent_settled", async (_event, ctx) => {
     running = false;
+    activity.tools.clear();
     currentTool = "";
     dirtyState = checkGitDirty();
     lastDirtyCheck = Date.now();
@@ -523,9 +566,21 @@ function installShell(pi: ExtensionAPI, ctx: ExtensionContext): void {
 
 function installFooter(pi: ExtensionAPI, ctx: ExtensionContext): void {
   ctx.ui.setFooter((tui, theme, footerData) => {
-    const unsubscribe = footerData.onBranchChange(() => tui.requestRender());
+    const redraw = () => tui.requestRender();
+    activity.redraw = redraw;
+    const unsubscribe = footerData.onBranchChange(redraw);
     return {
-      dispose: unsubscribe,
+      dispose() {
+        unsubscribe();
+        if (activity.redraw === redraw) activity.redraw = undefined;
+      },
+      handleMouse(event: TuiMouseEvent) {
+        if (event.y !== 0 || event.height < 2 || event.button !== "left") return;
+        if (event.type === "click") {
+          void activity.peers().then(() => { if (activity.redraw === redraw) void showActivity(ctx); });
+        }
+        return { handled: true };
+      },
       invalidate() {},
       render(width: number): string[] {
         branchName = footerData.getGitBranch() ?? "";
@@ -533,6 +588,7 @@ function installFooter(pi: ExtensionAPI, ctx: ExtensionContext): void {
         latestStatuses = [...statuses]
           .filter(([key]) => !HIDDEN_STATUSES.has(key))
           .map(([, value]) => cleanStatus(value)).filter(Boolean);
+        activity.update(new Map([...statuses].filter(([key]) => !HIDDEN_STATUSES.has(key))), ctx.hasPendingMessages());
         if (mode === "off" || width <= 0) return [];
 
         const usage = ctx.getContextUsage();
@@ -545,12 +601,9 @@ function installFooter(pi: ExtensionAPI, ctx: ExtensionContext): void {
 
         const id = ctx.model?.id ?? "no-model";
         const model = width >= 120 ? id : id.replace(/^gpt-[\d.]+-/, "");
-        const activity = [
-          ctx.hasPendingMessages() && "queued",
+        const badges = [
           statuses.has("stash") && "stash",
           statuses.has("better-openai") && "fast",
-          agentStatus.running && `${agentStatus.running} running`,
-          agentStatus.queued && `${agentStatus.queued} queued`,
         ].filter(Boolean).join(" · ");
         const pct = theme.fg(gaugeColor, usedPct == null ? "?" : `${Math.round(usedPct)}%`);
         const core = [
@@ -558,16 +611,16 @@ function installFooter(pi: ExtensionAPI, ctx: ExtensionContext): void {
           width >= 50 && pi.getThinkingLevel(),
           width >= 80 ? gauge : pct,
         ].filter(Boolean).join(minor);
-        const right = width >= 80 && activity && visibleWidth(activity + minor + core) <= width - 15
-          ? theme.fg("muted", activity) + minor + core : core;
+        const right = width >= 80 && badges && visibleWidth(badges + minor + core) <= width - 15
+          ? theme.fg("muted", badges) + minor + core : core;
         const branch = branchName || basename(ctx.cwd);
         const path = width >= 120 && branchName ? theme.fg("dim", basename(ctx.cwd)) + minor : "";
         const left = theme.fg(dirtyState ? "warning" : "border", (dirtyState ? "*" : "") + branch);
         const badge = scrollMode ? theme.bg("selectedBg", theme.bold(theme.fg("warning", " SCROLL "))) : "";
         const location = visibleWidth(badge + path + left + right) + 3 <= width ? path + left : left;
         const line = truncateToWidth(badge + balanceLine(location, right, Math.max(0, width - visibleWidth(badge))), width);
-        const alerts = latestStatuses.filter(s => /\b(error|failed|blocked|approval required|waiting for input)\b/i.test(s));
-        return alerts.length ? [theme.fg("warning", truncateToWidth(alerts.join(" · "), width)), line] : [line];
+        const summary = activity.summary(width);
+        return summary ? [theme.fg(activity.attention ? "warning" : "accent", summary), line] : [line];
       },
     };
   });

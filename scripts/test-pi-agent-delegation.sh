@@ -271,13 +271,16 @@ assert.equal(extractInactivityDiagnostic("ordinary provider failure"), undefined
 // The extension keeps prompt/model as argv, preserves the pueue stdin EOF shell, and surfaces the marker in check/wait.
 {
   const tools = new Map();
+  const events = [];
   registerExtension({
+    events: { emit: (topic, payload) => events.push([topic, payload]) },
     registerTool(tool) { tools.set(tool.name, tool); },
     on() {},
   });
   const task = `review $(touch ${tmp}/must-not-exist) and 'quotes'`;
   const queued = await tools.get("delegate_agent").execute("call-1", { task, mode: "async" });
   assert.match(queued.content[0].text, /Pueue task ID\*\*: 7/);
+  assert.deepEqual(events, [["dotfiles:delegate-queued", { taskId: "7" }]]);
   const queuedArgs = readFileSync(`${tmp}/pueue-args`, "utf8").split("\0").filter(Boolean);
   assert.deepEqual(queuedArgs, [
     "add", "--escape", "--immediate", "--print-task-id", "--label", "pi-delegate", "--",
