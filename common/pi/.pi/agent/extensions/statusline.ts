@@ -140,27 +140,46 @@ type RenderedChildren = {
   children: readonly unknown[];
   entries: readonly ({ kind: "lines"; lines: readonly string[] } | { kind: "nested"; childLines: RenderedChildren })[];
 };
+// Pi 1.10 keeps each child's flattened output on the container itself.
+type LegacyLines = {
+  children: readonly { childLines?: LegacyLines }[];
+  parts: readonly (readonly string[])[];
+  lines: readonly string[];
+};
 type PromptRow = { row: number; text: string };
 
-function promptRows(content: RenderedChildren): PromptRow[] {
+function promptRows(content: RenderedChildren | LegacyLines): PromptRow[] {
   const prompts: PromptRow[] = [];
   let row = 0;
-  function visit(group: RenderedChildren) {
+  function visit(group: RenderedChildren | LegacyLines) {
+    if ("parts" in group) {
+      for (const [i, lines] of group.parts.entries()) {
+        const child = group.children[i];
+        if (child instanceof UserMessageComponent) addPrompt(lines);
+        else if (child.childLines?.lines === lines) {
+          visit(child.childLines);
+          continue;
+        }
+        row += lines.length;
+      }
+      return;
+    }
     for (const [i, entry] of group.entries.entries()) {
       if (entry.kind === "nested") {
         visit(entry.childLines);
         continue;
       }
-      if (group.children[i] instanceof UserMessageComponent) {
-        for (const line of entry.lines) {
-          const text = stripTerminalSequences(line).trim();
-          if (text) {
-            prompts.push({ row, text });
-            break;
-          }
-        }
-      }
+      if (group.children[i] instanceof UserMessageComponent) addPrompt(entry.lines);
       row += entry.lines.length;
+    }
+  }
+  function addPrompt(lines: readonly string[]) {
+    for (const line of lines) {
+      const text = stripTerminalSequences(line).trim();
+      if (text) {
+        prompts.push({ row, text });
+        break;
+      }
     }
   }
   visit(content);
@@ -168,7 +187,7 @@ function promptRows(content: RenderedChildren): PromptRow[] {
 }
 
 type TranscriptView = {
-  child: { [key: symbol]: (() => RenderedChildren | undefined) | undefined };
+  child: { childLines?: LegacyLines; [key: symbol]: (() => RenderedChildren | undefined) | undefined };
   contentHeight: number;
   isFollowingEnd: boolean;
   scrollTop: number;
@@ -196,7 +215,7 @@ function installPromptBar(tui: TUI, theme: Theme) {
   // ScrollView drops its resize anchor at the end. Container still holds the
   // last render; pi-tui does not re-export getRenderedChildLines.
   const rendered = Object.getOwnPropertySymbols(Container.prototype).find(key => key.description === "renderedChildLines");
-  const cache = new WeakMap<RenderedChildren, PromptRow[]>();
+  const cache = new WeakMap<RenderedChildren | LegacyLines, PromptRow[]>();
   let halfPage = 1;
   let target: { view: TranscriptView; row: number; width: number } | undefined;
   const blocked = (ui: FullscreenHooks) => ui.hasOverlay() || ui.shouldDeferViewportInput() || ui.hasActiveSelection();
@@ -207,8 +226,8 @@ function installPromptBar(tui: TUI, theme: Theme) {
     halfPage = Math.max(1, Math.floor((view?.viewportHeight ?? 0) / 2));
     if (!view || view.viewportHeight < 3 || width < 12 || blocked(this) ||
         /\x1b(?:_G|\]1337;File=)/.test(result[0] ?? "")) return result;
-    const content = view.contentLines ?? (rendered && view.child?.[rendered]?.());
-    if (!content || content.height !== view.contentHeight) return result;
+    const content = view.contentLines ?? (rendered && view.child?.[rendered]?.()) ?? view.child?.childLines;
+    if (!content || ("parts" in content ? content.lines.length : content.height) !== view.contentHeight) return result;
     let prompts = cache.get(content);
     if (!prompts) {
       prompts = promptRows(content);

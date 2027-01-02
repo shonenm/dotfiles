@@ -203,6 +203,16 @@ assert(key("\x0f").includes("次の質問"));
 assert(key("\x1b").includes("次の質問"));
 terminal.rows = 10;
 assert(frame().includes("次の質問"));
+// A Pi process started before the upgrade still uses 1.10 after /reload.
+const legacyLines = { children: chat.children, parts: chat.children.map(c => c.render(60)) };
+legacyLines.lines = legacyLines.parts.flat();
+const legacyView = {
+  child: { childLines: { children: [{ childLines: legacyLines }], parts: [legacyLines.lines], lines: legacyLines.lines } },
+  scrollTop: 0, viewportHeight: 10, contentHeight: legacyLines.lines.length, isFollowingEnd: true
+};
+const legacyFrame = ui.compositeScrollToEndIndicator([" ".repeat(60)], { primaryScrollView: legacyView }, 60);
+assert(text(legacyFrame).includes("次の質問"));
+frame();
 const end = view.scrollTop;
 assert(key("\x1b[1;2A").includes("次の質問"));
 assert.equal(view.scrollTop, end - 1);
