@@ -228,7 +228,7 @@ const document = new Container();
 const chat = new Container();
 document.addChild(chat);
 const reply = { render: () => Array.from({length: 20}, (_, i) => i ? "reply" : "\x1b]133;A\x07assistant"), invalidate() {} };
-chat.addChild(new UserMessageComponent("最初の質問"));
+chat.addChild(new UserMessageComponent("最初の質問\n\n続きの行"));
 chat.addChild(reply);
 chat.addChild(new UserMessageComponent("次の質問"));
 chat.addChild(reply);
@@ -242,9 +242,15 @@ const key = data => { assert(ui.handleViewportInput(data)?.consume); return fram
 assert(frame().includes("次の質問"));
 assert(frame().includes("^O p"));
 terminal.rows = 70;
-assert(frame().includes("次の質問"), "pin the newest turn even when both prompts fit");
-assert(key("\x0f").includes("次の質問"));
-assert(key("\x1b").includes("次の質問"));
+function assertVisibleOnce(prompt) {
+  assert(!frame().includes("↑"), "no jump bar when the prompt is already visible");
+  assert.equal(text(ui.previousScreen).split(prompt).length - 1, 1);
+}
+assertVisibleOnce("次の質問");
+key("\x0f");
+assertVisibleOnce("次の質問");
+key("\x1b");
+assertVisibleOnce("次の質問");
 terminal.rows = 10;
 assert(frame().includes("次の質問"));
 // A Pi process started before the upgrade still uses 1.10 after /reload.
@@ -252,7 +258,7 @@ const legacyLines = { children: chat.children, parts: chat.children.map(c => c.r
 legacyLines.lines = legacyLines.parts.flat();
 const legacyView = {
   child: { childLines: { children: [{ childLines: legacyLines }], parts: [legacyLines.lines], lines: legacyLines.lines } },
-  scrollTop: 0, viewportHeight: 10, contentHeight: legacyLines.lines.length, isFollowingEnd: true
+  scrollTop: legacyLines.lines.length - 10, viewportHeight: 10, contentHeight: legacyLines.lines.length, isFollowingEnd: true
 };
 const legacyFrame = ui.compositeScrollToEndIndicator([" ".repeat(60)], { primaryScrollView: legacyView }, 60);
 assert(text(legacyFrame).includes("次の質問"));
@@ -320,7 +326,7 @@ key("\x15");
 key("p");
 const second = view.scrollTop;
 assert.equal(second, chat.children[0].render(terminal.columns).length + reply.render().length);
-assert(frame().includes("次の質問"));
+assertVisibleOnce("次の質問");
 key("\x1b");
 assert.equal(view.scrollTop, end);
 assert(view.isFollowingEnd);
@@ -338,7 +344,16 @@ assert(frame().includes("最初の質問"));
 assert(text(ui.previousScreen).includes("latest"));
 key("\x1b[<0;3;1M");
 assert.equal(view.scrollTop, 0);
-assert(frame().includes("最初の質問"));
+assertVisibleOnce("最初の質問");
+const firstText = chat.children[0].render(60).findIndex(line => text([line]).includes("最初の質問"));
+view.scrollTo(firstText);
+assertVisibleOnce("最初の質問");
+const lastText = chat.children[0].render(60).findIndex(line => text([line]).includes("続きの行"));
+assert(lastText > firstText);
+view.scrollTo(lastText);
+assertVisibleOnce("続きの行");
+view.scrollTo(lastText + 1);
+assert(frame().includes("↑") && frame().includes("最初の質問"));
 view.scrollTo(10);
 terminal.columns = 18;
 assert(frame().includes("最初の質問"));
