@@ -9,10 +9,14 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home/.pi/agent" "$tmp/bin" "$tmp/node_modules/@earendil-works"
 ln -s "$pi_package" "$tmp/node_modules/@earendil-works/pi-coding-agent"
 ln -s "$("$root/scripts/pi-package-dir.sh" @earendil-works/pi-tui)" "$tmp/node_modules/@earendil-works/pi-tui"
+mkdir -p "$tmp/lib"
+cp "$root/common/pi/.pi/agent/extensions/lib/activity.ts" "$tmp/lib/"
 cp "$root/common/pi/.pi/agent/extensions/statusline.ts" "$tmp/statusline.ts"
 cp "$root/common/pi/.pi/agent/keybindings.json" "$tmp/"
 printf '%s' 'detailed' >"$tmp/home/.pi/agent/statusline-mode"
 printf '%s\n' '#!/bin/sh' \
+  'if [ -e "$HOME/pueue-unavailable" ]; then exit 1; fi' \
+  'if [ -e "$HOME/pueue-empty" ]; then echo "{\"tasks\":{}}"; exit; fi' \
   'printf '\''%s'\'' '\''{"tasks":{"1":{"label":"pi-delegate","status":"Running"},"2":{"label":"pi-delegate","status":"Queued"}}}'\''' \
   >"$tmp/bin/pueue"
 printf '%s\n' '#!/bin/sh' 'touch "$HOME/ai-usage-called"; exit 1' >"$tmp/bin/ai-usage"
@@ -21,12 +25,16 @@ chmod +x "$tmp/bin/pueue" "$tmp/bin/ai-usage"
 cd "$tmp"
 HOME="$tmp/home" PATH="$tmp/bin:$PATH" node --experimental-strip-types --input-type=module - "$tmp" <<'JS'
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { stripVTControlCharacters } from "node:util";
 import { visibleWidth } from "@earendil-works/pi-tui";
 
 const tmp = process.argv[2];
 const { default: registerStatusline } = await import(`file://${tmp}/statusline.ts`);
+const bus = new Map();
+const events = { on(name, handler) { bus.set(name, handler); return () => bus.delete(name); } };
+let title;
+const notices = [];
 const handlers = new Map();
 const commands = new Map();
 let footerFactory;
@@ -50,6 +58,7 @@ const theme = {
 };
 
 registerStatusline({
+  events,
   registerCommand: (name, options) => commands.set(name, options),
   getSessionName: () => "refresh",
   getThinkingLevel: () => "high",
@@ -62,9 +71,9 @@ registerStatusline({
 
 const ctx = {
   hasUI: true,
-  hasPendingMessages: () => true,
+  hasPendingMessages: () => false,
   cwd: `${tmp}/home/dotfiles`,
-  sessionManager: { getBranch: () => assert.fail("Token history must not be collected") },
+  sessionManager: { getSessionId: () => "test", getSessionFile: () => undefined, getBranch: () => assert.fail("Token history must not be collected") },
   getContextUsage: () => ({ tokens: 42000, contextWindow: 100000, percent: contextPercent }),
   model: { provider: "openai", id: "gpt-5.6-sol", contextWindow: 100000 },
   ui: {
@@ -74,10 +83,10 @@ const ctx = {
     getEditorComponent: () => editorFactory,
     setEditorComponent: (factory) => { editorFactory = factory; },
     setWorkingIndicator: () => {},
-    setTitle: (title) => assert(title.endsWith("· refresh")),
+    setTitle: (value) => { title = value; assert(title.endsWith("· refresh")); },
     setStatus: (key, value) => value === undefined ? statuses.delete(key) : statuses.set(key, value),
-    custom: async (factory) => { overlay = factory({}, theme, {}, () => {}); },
-    notify: () => {},
+    custom: async (factory) => { overlay = factory({ requestRender() {} }, theme, {}, () => {}); },
+    notify: message => notices.push(message),
   },
 };
 const emit = async (event, data = {}) => {
@@ -94,13 +103,15 @@ const compactText = (lines) => text(lines).replace(/\s/g, "");
 const removed = /\b(?:CURSOR|yolo|pkgs|auto-update|TOK|TOKENS|COST|WEB|MCP|CTX)\b/i;
 
 await emit("session_start");
+await commands.get("status").handler("", ctx);
 await emit("agent_start");
-await emit("tool_execution_start", { toolName: "bash" });
+await emit("tool_execution_start", { toolName: "bash", toolCallId: "b" });
 const component = footer();
 for (const width of [160, 120, 100, 80, 64, 50, 40]) {
   const lines = component.render(width);
-  assert.equal(lines.length, 1);
-  assert(visibleWidth(lines[0]) <= width);
+  assert.equal(lines.length, 2);
+  assert(lines.every(l => visibleWidth(l) <= width));
+  assert(text([lines[0]]).includes("delegate"));
   assert(!removed.test(text(lines)));
   for (const expected of ["main", "sol", "42%"]) assert(text(lines).includes(expected));
   assert.equal(text(lines).includes("stash"), width >= 80);
@@ -125,7 +136,11 @@ for (const width of [0, 1, 2, 10]) {
 }
 branch = "main";
 
-await emit("tool_execution_end");
+await emit("tool_execution_start", { toolName: "read", toolCallId: "a" });
+assert(text(editor.render(80)).includes("read +1"));
+await emit("tool_execution_end", { toolCallId: "a" });
+assert(text(editor.render(80)).includes("TOOL · bash"));
+await emit("tool_execution_end", { toolCallId: "b" });
 assert(text(editor.render(80)).includes("RUN"));
 await emit("agent_settled");
 assert(!text(component.render(80)).includes("Esc stop"));
@@ -139,11 +154,40 @@ assert(text(component.render(80)).includes("?"));
 await commands.get("status").handler("", ctx);
 overlay.invalidate();
 assert(!removed.test(text(overlay.render())));
-assert(text(overlay.render()).includes("running 1 · queued 1"));
+assert(text(overlay.render()).includes("1 delegate · 1 queued"));
+assert(text(overlay.render()).includes("/status bg"));
+bus.get("agent-notify:permission")(true);
+assert(text(component.render(80)).includes("approval"));
+assert(title.includes("⚠"));
+bus.get("agent-notify:permission")(false);
+bus.get("monitor:started")({ monitorId: 4 });
+statuses.set("loops", "↻ 1 loop · ▶ 1 monitor");
+assert.equal(text(component.render(100)).match(/1 monitor/g)?.length, 1);
+bus.get("pi-dynamic-workflows:lifecycle")({ runId: "wf", status: "started" });
+bus.get("task:subagent:lifecycle")({ id: "child", parentWorkflowRunId: "wf", status: "started" });
+bus.get("subagent:async-started")({ id: "other", sessionId: "other" });
+assert(!text(component.render(100)).includes("1 agent"));
+assert(text(component.render(100)).includes("1 workflow"));
+assert(title.includes("BG:"));
+await commands.get("status").handler("bg", ctx);
+assert(text(overlay.render(90)).includes("↳ wf / agent #child"));
+overlay.handleInput("j");
+overlay.handleInput("\r");
+assert(text(overlay.render(90)).includes("pueue status"));
+bus.get("task:subagent:lifecycle")({ id: "child", status: "completed" });
+bus.get("pi-dynamic-workflows:lifecycle")({ runId: "wf", status: "completed" });
+bus.get("monitor:finished")({ monitorId: 4, status: "failed" });
+statuses.delete("loops");
+assert(text(component.render(25)).includes("✗1"));
+assert(title.includes("✗"));
+await commands.get("status").handler("", ctx);
 assert.equal(statuses.get("pi-permission-system"), "yolo", "Hiding badges must not change extension state");
 assert(statuses.has("ponytail") && statuses.has("extmgr"));
 assert(text(overlay.render()).includes("not configured"));
-assert(text(overlay.render()).includes("pending"));
+assert(text(overlay.render()).includes("empty"));
+ctx.hasPendingMessages = () => true;
+assert(text(component.render(80)).includes("message queued"));
+ctx.hasPendingMessages = () => false;
 let inserted;
 await commands.get("status").handler("files", {
   ...ctx,
@@ -263,11 +307,52 @@ assert(visibleWidth(ui.previousScreen[0]) <= terminal.columns);
 const overlayHandle = ui.showOverlay({ render: () => ["dialog"], invalidate() {} });
 assert(!frame().includes("最初の質問"));
 overlayHandle.hide();
+const passive = ui.showOverlay({ render: () => ["progress"], invalidate() {} },
+  { nonCapturing: true, anchor: "bottom-right" });
+assert(frame().includes("最初の質問"));
+key("\x0f");
+key("\x0f");
+passive.hide();
 assert(frame().includes("最初の質問"));
 header.dispose();
 assert(!frame().includes("最初の質問"));
 
 await emit("session_shutdown", { reason: "reload" });
+assert.equal(bus.size, 0);
+await emit("session_start");
+assert(text(footer().render(80)).includes("failed"));
+await commands.get("status").handler("bg", ctx);
+overlay.render(80);
+overlay.handleInput("j");
+overlay.render(80);
+overlay.handleInput("j");
+assert(text(overlay.render(80)).includes("monitor #4"));
+overlay.handleInput("a");
+assert(!text(footer().render(80)).includes("failed"));
+assert.equal(notices.filter(s => s.includes("monitor #4")).length, 1);
+writeFileSync(process.env.HOME + "/pueue-unavailable", "");
+await commands.get("status").handler("", ctx);
+assert(text(footer().render(80)).includes("? pueue unavailable"));
+unlinkSync(process.env.HOME + "/pueue-unavailable");
+writeFileSync(process.env.HOME + "/pueue-empty", "");
+await commands.get("status").handler("", ctx);
+assert.equal(footer().render(80).length, 1);
+bus.get("subagent:async-started")({ id: "r1", agent: "scout", sessionId: "test" });
+assert(text(footer().render(80)).includes("1 agent"));
+bus.get("subagent:async-complete")({ id: "r1", success: true });
+assert.equal(footer().render(80).length, 1);
+const originalNow = Date.now;
+bus.get("monitor:started")({ monitorId: 8 });
+Date.now = () => originalNow() + 65_000;
+bus.get("monitor:finished")({ monitorId: 8, exitCode: 0, status: "completed" });
+Date.now = originalNow;
+assert.equal(notices.filter(s => s.includes("✓ monitor #8")).length, 1);
+bus.get("monitor:started")({ monitorId: 9 });
+await emit("session_shutdown", { reason: "reload" });
+await emit("session_start");
+await commands.get("status").handler("", ctx);
+assert.equal(footer().render(80).length, 1);
+await emit("session_shutdown", { reason: "quit" });
 for (const key of ["hasUI", "ui", "cwd"]) {
   Object.defineProperty(ctx, key, { get() { throw new Error("stale session context"); } });
 }

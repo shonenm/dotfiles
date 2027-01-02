@@ -34,6 +34,26 @@ show_window_badge() {
   fi
   [[ -z "$session_name" || -z "$window_index" ]] && return
 
+  # Pi は既存のペインタイトルを参照。セッション名やツール引数は表示しない。
+  local pane_status pi_badge="" row count_bg=0
+  pane_status=$(tmux list-panes -t "${session_name}:${window_index}" -F '#{@agent_status}|#{@agent_provider}|#{pane_title}' 2>/dev/null) || pane_status=""
+  while IFS= read -r row; do
+    case "${row#*|}" in
+      "pi|π ⚠ · "*) pi_badge="⚠"; break ;;
+      "pi|π ✗ · "*) pi_badge="✗" ;;
+      "pi|π BG:"*)
+        if [[ "${row#*|}" =~ ^pi\|π\ BG:([0-9]+)\ ·\  ]]; then
+          count_bg=$((count_bg + BASH_REMATCH[1]))
+        fi ;;
+      "pi|π ↻ · "*) pi_badge="${pi_badge:-↻}" ;;
+      "pi|π ? · "*) pi_badge="${pi_badge:-?}" ;;
+    esac
+  done <<<"$pane_status"
+  if [[ $count_bg -gt 0 && "$pi_badge" != "⚠" && "$pi_badge" != "✗" ]]; then
+    pi_badge="BG:$count_bg"
+  fi
+  [[ -z "$pi_badge" ]] || printf ' π%s ' "$pi_badge"
+
   [[ ! -d "$STATUS_DIR" ]] && return
 
   # キャッシュチェック（セッション+ウィンドウごとにキャッシュ）
@@ -58,8 +78,7 @@ show_window_badge() {
 
   # 1. tmux pane option チェック (純ローカル、Beacon不要)
   local pane_count
-  pane_count=$(tmux list-panes -t "${session_name}:${window_index}" -F '#{@agent_status}' 2>/dev/null \
-    | grep -cE '^(idle|permission|complete|hang|error)$' || true)
+  pane_count=$(grep -cE '^(idle|permission|complete|hang|error)\|' <<<"$pane_status" || true)
   count=$pane_count
 
   # 2. ファイルベースのフォールバック (リモート/Beacon連携用、pane通知がなければ参照)

@@ -185,6 +185,7 @@ export default function (pi: ExtensionAPI) {
         };
       }
 
+      pi.events.emit("dotfiles:delegate-queued", { taskId });
       if (mode === "sync") {
         onUpdate?.({ details: {}, content: [{ type: "text", text: `⏳ Waiting for task ${taskId}...` }] });
         try {

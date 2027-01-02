@@ -187,10 +187,20 @@ pueue用の `delegate_agent` だけは独立しているため、必要なら `c
 
 - headerとterminal title: `/name` のセッション名（未設定は作業ディレクトリ名）。headerにPi version、titleに実行状態も表示
 - composer: ASK / RUN / TOOL、ツールの経過時間、実行中の操作案内。圧縮後は次の実行開始まで compacted と表示
-- footer: 通常1行。branch / dirty、モデル、context割合は狭いpaneでも優先。50列からthinking、80列からゲージとキュー・stash・Fast・pueue委譲の状態、120列からフルモデル名と収まる場合のディレクトリ名。エラーや承認待ちなどは補助行に表示
+- footer: 通常1行。branch / dirty、モデル、context割合は狭いpaneでも優先。50列からthinking、80列からゲージとキュー・stash・Fast、120列からフルモデル名と収まる場合のディレクトリ名。エラーや承認待ちなどは補助行に表示
 - `/status`: project、branch、provider/model、Fastの設定対象、キュー、context、委譲状況、extension status。ユーザー設定のモデル一覧が完全名だけの場合は既定モデルの範囲外も診断
 - `/statusline on|off` でfooterを切り替える。引数なしはtoggle。旧profile名はonとして扱う
 - 補完は最大8件、入力の左右余白は1列。fullscreen終了時は全文の代わりに再開方法を表示
+
+#### バックグラウンド処理
+
+処理がある間はフッターの上に1行追加する。狭い画面では件数を短縮し、承認待ち・失敗・取得不能を優先する。前景の並列ツールは入力枠で `TOOL · bash +2` のように表示する。
+
+- `/status bg` または Activity 行をクリック。詳細は `j/k` で移動、`Enter` で説明と確認先を表示、`a` で選択した失敗を確認済みにし、`Esc` で閉じる。ジョブを停止・削除する操作ではない。
+- `extensions/lib/activity.ts` は pi-subagents・pi-dynamic-workflows・Monitor のイベントと pi-loop のステータスを集約する。親の ID が分かる子は親と重複計上しない。Loop、未着手タスク、監視は区別する。詳細は `/subagents-fleet`、`/workflows status <id>`、`/loop`、`MonitorList` が正本。進捗用の非操作型パネルはスクロールモードを妨げない。
+- タイトルには要対応・失敗・前景実行・バックグラウンド・待機などを表示する。他の Pi ペインは同一 tmux サーバーから詳細を開いた時に取得する。tmux 外の別プロセスは対象外。
+- pueue は起動・ターン終了・bash 実行後・詳細確認時に非同期取得し、稼働中は3秒、取得不能時は30秒で再確認。通常は終了済みを除く。委譲時に通知された ID 以外は所有元を推測せず `shared` と表示。`service` ラベルは常駐用。外部から投入された処理は次回取得まで見えず、取得間に終了したものは捕捉できない。
+- 経過時間は観測開始から。失敗と60秒以上の完了を通知し、失敗は確認まで保持する。同じセッションの `/reload` では観測済みの状態をメモリで引き継ぐ。ただし pi-loop は終了時に Monitor を停止するため、稼働中の Monitor は引き継がない。Pi 再起動前の実行履歴、公開イベントがない処理、管理外の OS プロセスは復元しない。
 
 Cursor上限、YOLO、package数 / auto-update、TOK / COST / WEB / MCPはfooterにも`/status`にも表示しない。Cursor上限の問い合わせとtoken / cost / research統計の読み取りもstatuslineから削除している。permission、package管理、Web / MCPの機能自体は変更しない。
 

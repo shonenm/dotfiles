@@ -350,7 +350,7 @@ tmux ステータスバーに Claude Code の状態を通知バッジとして�
 ### 仕組み
 
 1. Claude Code が `${DOTFILES_SHARED_DIR:-$HOME/.cache}/claude/status/workspace_*.json` にステータスを書き込む
-2. `tmux-claude-badge.sh` がウィンドウごとの通知件数を角丸バッジで表示
+2. `tmux-claude-badge.sh` がウィンドウごとの通知件数を角丸バッジで表示。Pi のペインではタイトルから `πBG:件数`（同一ウィンドウの合計）、`π↻`（待機）、`π?`（取得不能）、`π✗`（未確認の失敗）、`π⚠`（要対応）を表示する。要対応・失敗を優先し、セッション名はバッジに転記しない
 3. `tmux-claude-focus.sh` がウィンドウ切替時に 5 秒タイマーで通知を自動消去
 
 ### バッジ表示
