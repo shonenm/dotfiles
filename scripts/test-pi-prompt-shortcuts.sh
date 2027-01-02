@@ -35,6 +35,8 @@ const available = runner.getShortcuts(keybindings.getResolvedBindings());
 assert(available.has("ctrl+s") && available.has("ctrl+r"));
 assert.deepEqual(runner.getShortcutDiagnostics(), []);
 assert(!Object.values(keybindings.getResolvedBindings()).flat().some(key => key.includes("alt+")));
+assert(!keybindings.matches("\x0f", "app.tools.expand"));
+assert(keybindings.matches("\x1b[19~", "app.tools.expand"));
 assert(keybindings.matches("\x1bOS", "app.message.followUp"));
 assert(!keybindings.matches("\x1bOS", "tui.input.submit"));
 assert(!keybindings.matches("\x1bOS", "tui.input.newLine"));

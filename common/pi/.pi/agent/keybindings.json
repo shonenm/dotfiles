@@ -11,6 +11,7 @@
   "tui.editor.yankPop": ["f7"],
   "app.tree.foldOrUp": ["ctrl+left"],
   "app.tree.unfoldOrDown": ["ctrl+right"],
+  "app.tools.expand": ["f8"],
   "app.message.followUp": ["f4"],
   "app.message.dequeue": ["f5"],
   "app.thinking.save": ["f3"],
