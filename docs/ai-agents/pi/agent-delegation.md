@@ -116,6 +116,19 @@ model streamingとtool eventのたびにdeadlineをresetする。wall-clock runt
 {"timestamp":"2026-05-24T...","difficulty":"high","task":"review auth module","taskId":"0"}
 ```
 
+## pi-subagents の期限と引き継ぎ
+
+単独の非同期実行では、既定の期限（30分）の6分前に `~/.pi/agent/extensions/subagent/config.json` の `checkpointBeforeDeadlineMs` で子に引き継ぎを求める。最長5分の foreground bash が終わってから報告する時間を1分見込む。設定は `settings.json` の `subagents` ではなく、拡張の起動時に読み込む。期限の延長だけでは、検査中に子が終了した場合に親が作業を取りこぼす問題は残る。
+
+[pi-subagents の仕様](https://github.com/nicobailon/pi-subagents/blob/main/docs/configuration.md#checkpointbeforedeadlinems)では、通知はツール呼び出しを中断しない。通知までの時間が1秒未満なら発行されず、同期実行や複合実行にも適用されない。報告が届かないまま期限を迎えることもある。
+
+親は `APPEND_SYSTEM.md` の Delegation handoff に従い、完了条件と実際の状態を照合する。例えば競合解消後に子が終了したら、残った検査の終了コード、差分、リモートの SHA を確認する。[副作用のある操作を再実行](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)する前に、すでに push 済みなら同じ操作を繰り返さず、依頼が完了していれば再開しない。
+
+- 子が実行中なら必要に応じて `steer` を使う。検査だけが残っていれば、そのジョブの終了を待つ。
+- 子が終了し、委譲した作業が残っていれば、親が代行する前に `subagent({ action: "resume", id, message })` を使う。`message` には残作業と元の制約を渡す。[resume](https://github.com/nicobailon/pi-subagents/blob/main/docs/tool-reference.md#resume) は保存セッションから新しい run を起動する。以後は返された新しい ID を追う。
+- pi-subagents 0.90.0 では期限切れは `failed` で、再開候補になる。単独の非同期実行には保存セッションと復旧情報が必要で、管理下の worktree が消えていれば元の checkout には切り替えない。明示停止（`stopped`）やキャンセルでは代替の子も起動しない。
+- 復旧情報がなく再開できない場合は理由を報告する。元の委譲範囲で許される場合だけ、同じ作業場所と権限で後任1人に引き継ぐ。権限による拒否は迂回しない。同じ失敗が続いたら再試行を止めて原因を調べる。
+
 ## pi-subagents vs agent-delegation.ts
 
 | | pi-subagents | agent-delegation.ts |

@@ -8,6 +8,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home" "$tmp/agent/extensions" "$tmp/agent/sessions" "$tmp/project"
 cp "$root/common/pi/.pi/agent/extensions/pi-better-openai.json" "$tmp/agent/extensions/"
+mkdir -p "$tmp/agent/extensions/subagent"
+cp "$root/common/pi/.pi/agent/extensions/subagent/config.json" "$tmp/agent/extensions/subagent/"
 cp "$root/common/pi/.pi/agent/hermes-memory-config.json" "$tmp/agent/"
 HOME="$tmp/home" PI_CODING_AGENT_DIR="$tmp/agent" PI_VCC_CONFIG_PATH="$tmp/vcc.json" \
 node --input-type=module - "$root" "$pi_package" "$agent_home" "$tmp" "$pi_ai_package" <<'JS'
@@ -28,6 +30,11 @@ const memoryRoot = join(agentHome, ".pi/agent/git/github.com/chandra447/pi-herme
 const agentRoot = join(agentHome, ".pi/agent/git/github.com/meirm/pi-agent-extensions");
 const extRoot = join(agentHome, ".pi/agent/git/github.com/tomsej/pi-ext");
 const fastRoot = join(agentHome, ".pi/agent/npm/node_modules/pi-better-openai");
+const subagentRoot = join(agentHome, ".pi/agent/npm/node_modules/pi-subagents");
+const { loadConfig } = await import(pathToFileURL(join(subagentRoot, "src/extension/config.js")).href);
+const subagentConfig = loadConfig();
+assert.equal(subagentConfig.checkpointBeforeDeadlineMs, 360_000);
+assert.equal(subagentConfig.timeoutMs, undefined);
 assert.equal(JSON.parse(readFileSync(join(fastRoot, "package.json"), "utf8")).version, "0.1.22");
 for (const packageRoot of [memoryRoot, agentRoot, fastRoot]) {
   const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
@@ -43,6 +50,21 @@ writeFileSync(sessionFile, [
   { type: "message", id: "message-2", parentId: "message-1", timestamp, message: { role: "assistant", content: [{ type: "text", text: "confirmed purple penguin fixture" }], api: "openai-responses", provider: "fixture", model: "fixture", timestamp: Date.now(), stopReason: "stop", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } },
 ].map((entry) => JSON.stringify(entry)).join("\n") + "\n");
 writeFileSync(join(cwd, "fixture.ts"), "export function fixtureAnswer(value: number): number { return value + 1; }\n");
+const { resolveAsyncResumeTarget, asyncReviveRequiresRecoveryDescriptor } = await import(
+  pathToFileURL(join(subagentRoot, "src/runs/background/async-resume.js")).href
+);
+const resumeTarget = (state, sessionFile) => {
+  const id = "deadline-fixture";
+  writeFileSync(join(tmp, `${id}.json`), JSON.stringify({ runId: id, agent: "worker", mode: "single", state, cwd, sessionFile }));
+  return resolveAsyncResumeTarget({ id }, { asyncDirRoot: join(tmp, "runs"), resultsDir: tmp });
+};
+const failed = resumeTarget("failed", sessionFile);
+assert.equal(failed.kind, "revive");
+assert.equal(failed.cwd, cwd);
+assert.equal(failed.sessionFile, sessionFile);
+assert.equal(asyncReviveRequiresRecoveryDescriptor(failed), true);
+assert.throws(() => resumeTarget("failed"), /persisted session file/);
+assert.throws(() => resumeTarget("stopped", sessionFile), /stopped and cannot be resumed/);
 const probe = join(tmp, "host-alias-probe.ts");
 writeFileSync(probe, `
 import { Type as oldType } from "@sinclair/typebox";

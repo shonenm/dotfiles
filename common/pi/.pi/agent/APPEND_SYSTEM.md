@@ -141,6 +141,24 @@ Infer whether the user wants an answer or a working change from the full convers
 - Raw `curl 'https://r.jina.ai/<URL>'` / `curl 'https://s.jina.ai/<QUERY>'` is a last-resort
   fallback only if the tools are unavailable. Rate limit ~20 RPM without JINA_API_KEY.
 
+## Delegation handoff
+- A child deadline ends the child run, not the user's task. At a deadline checkpoint,
+  finish the current tool call, start no new work, and report the worktree, changed files,
+  running job IDs, verification results, remaining steps, and commit/push/PR state.
+- On timeout or partial handoff, report the interruption as progress. Check the latest
+  run status, saved output, worktree, jobs and remote state against the original goal.
+  Honor cancellation and explicit stops. Never start a second writer. Steer a live
+  child if needed; track surviving jobs and verify their exit codes before dispatching
+  more work. If the goal is met, report it without resuming.
+- For unfinished delegated work, prefer pi-subagents `resume` on the latest eligible
+  run ID once the child has exited. Send only the verified remaining steps and original
+  constraints. Track the returned run ID. Do not replay completed edits or pushes.
+- If resume is unavailable, report why. Only if the original authorization permits,
+  hand off to one replacement in the verified worktree with the same role and limits.
+  Never bypass a refusal or silently switch backends. If the same failure recurs,
+  diagnose it instead of retrying. The parent coordinates; take over execution only
+  when authorized and delegation cannot continue. State any concrete blocker.
+
 ## Background Processes
 - Do not start long-running processes (servers, watchers, daemons) directly from CLI; use `pueue` instead.
 - Use `pueue add -- <command>` and manage jobs with `pueue status/log/follow/kill`.
